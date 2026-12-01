@@ -1,0 +1,1603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>掌间星河 · AI 手势粒子场</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --accent: #7c5cff;
+    --accent2: #00e5ff;
+    --glass: rgba(255,255,255,0.06);
+    --glass-border: rgba(255,255,255,0.14);
+    --text: #e8e8f5;
+    --text-dim: rgba(232,232,245,0.55);
+  }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    background: #05060f;
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: var(--text);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* ===== 全屏画布 ===== */
+  #scene { position: fixed; inset: 0; display: block; z-index: 1; }
+
+  /* ===== 加载遮罩（默认隐藏，CSS 加载期才短暂可见） ===== */
+  #loader {
+    position: fixed; inset: 0; z-index: 100;
+    background: radial-gradient(ellipse at center, #0a0c1e 0%, #05060f 70%);
+    display: none;
+    flex-direction: column;
+    align-items: center; justify-content: center; gap: 28px;
+    transition: opacity .8s ease, visibility .8s ease;
+  }
+  #loader.show { display: flex; }
+  #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+  .loader-title {
+    font-size: 34px; font-weight: 800; letter-spacing: 6px;
+    background: linear-gradient(90deg, #7c5cff, #00e5ff, #ff4fd8, #7c5cff);
+    background-size: 300% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: flow 4s linear infinite;
+  }
+  @keyframes flow { 0% {background-position: 0% 50%;} 100% {background-position: 300% 50%;} }
+  .loader-sub { color: var(--text-dim); font-size: 13px; letter-spacing: 3px; }
+  .loader-bar-wrap {
+    width: 240px; height: 4px; border-radius: 4px;
+    background: rgba(255,255,255,0.08); overflow: hidden;
+  }
+  .loader-bar { height: 100%; width: 0%; border-radius: 4px;
+    background: linear-gradient(90deg, #7c5cff, #00e5ff);
+    transition: width .3s ease; }
+  .loader-tip { color: var(--text-dim); font-size: 12px; max-width: 380px; text-align: center; line-height: 1.8; }
+
+  /* ===== 顶栏 ===== */
+  #topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 22px;
+    background: linear-gradient(180deg, rgba(5,6,15,0.6) 0%, transparent 100%);
+    pointer-events: none;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 12px;
+    font-size: 16px; font-weight: 700; letter-spacing: 2px;
+  }
+  .logo .dot { width: 10px; height: 10px; border-radius: 50%;
+    background: linear-gradient(135deg, #7c5cff, #00e5ff);
+    box-shadow: 0 0 12px #7c5cff, 0 0 24px rgba(0,229,255,0.5);
+    animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% {transform: scale(1); opacity: 1;} 50% {transform: scale(1.35); opacity: .7;} }
+  #camBadge {
+    pointer-events: auto;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12px; padding: 8px 14px; border-radius: 999px;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    backdrop-filter: blur(12px); color: var(--text-dim);
+    cursor: pointer; transition: all .25s ease;
+  }
+  #camBadge:hover { border-color: rgba(124,92,255,0.5); color: var(--text); }
+  #camBadge .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff6b6b; }
+  #camBadge .status-dot.ok { background: #51f0a8; box-shadow: 0 0 8px #51f0a8; }
+  #camBadge .status-dot.warn { background: #ffd93d; box-shadow: 0 0 8px #ffd93d; }
+
+  /* ===== 手势模式指示卡 ===== */
+  #modeCard {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
+    z-index: 20; pointer-events: none;
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 20px; border-radius: 999px;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    backdrop-filter: blur(14px);
+    font-size: 13px; letter-spacing: 1px;
+    transition: all .3s ease; white-space: nowrap;
+  }
+  #modeCard .mode-icon { font-size: 18px; }
+  #modeCard .mode-name { font-weight: 600; }
+  #modeCard .mode-desc { color: var(--text-dim); }
+  #modeCard.pulse { box-shadow: 0 0 24px rgba(124,92,255,0.45); border-color: rgba(124,92,255,0.6); }
+
+  /* ===== 手势指南（左下角） ===== */
+  #gestureGuide {
+    position: fixed; left: 18px; bottom: 18px; z-index: 15;
+    font-size: 11px; color: var(--text-dim); line-height: 2.1;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    border-radius: 12px; padding: 12px 16px;
+    backdrop-filter: blur(10px);
+    max-width: 250px; opacity: .85; transition: opacity .3s;
+  }
+  #gestureGuide:hover { opacity: 1; }
+  #gestureGuide b { color: var(--text); font-weight: 600; }
+  #gestureGuide .g-close { float: right; cursor: pointer; padding: 0 4px; color: var(--text-dim); }
+  #gestureGuide .g-close:hover { color: #fff; }
+
+  /* ===== 摄像头预览小窗 ===== */
+  #camBox {
+    position: fixed; top: 66px; right: 18px; z-index: 15;
+    width: 190px; height: 142px; border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--glass-border);
+    background: rgba(5,6,15,0.5);
+    backdrop-filter: blur(8px);
+    display: none;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+  }
+  #camBox.show { display: block; }
+  #camVideo {
+    width: 100%; height: 100%; object-fit: cover;
+    transform: scaleX(-1);
+  }
+  #camCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    transform: scaleX(-1); pointer-events: none;
+  }
+
+  /* ===== 控制面板 ===== */
+  #panel {
+    position: fixed; right: 18px; bottom: 18px; z-index: 30;
+    width: 250px; border-radius: 16px;
+    background: rgba(10,12,30,0.72);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: blur(18px);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.55);
+    transition: transform .35s cubic-bezier(.4,0,.2,1), opacity .3s;
+    overflow: hidden;
+  }
+  #panel.collapsed { transform: translateX(calc(100% + 40px)); opacity: 0; pointer-events: none; }
+  #panelToggle {
+    position: fixed; right: 18px; bottom: 18px; z-index: 31;
+    width: 44px; height: 44px; border-radius: 50%;
+    background: rgba(10,12,30,0.8); border: 1px solid var(--glass-border);
+    backdrop-filter: blur(12px); color: var(--text); font-size: 18px;
+    cursor: pointer; transition: all .25s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #panelToggle:hover { border-color: rgba(124,92,255,0.6); box-shadow: 0 0 16px rgba(124,92,255,0.35); }
+  #panelToggle.hidden { opacity: 0; pointer-events: none; }
+
+  .panel-head {
+    padding: 14px 16px; font-size: 13px; font-weight: 700; letter-spacing: 2px;
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--glass-border);
+    color: var(--text);
+  }
+  .panel-head .pin { color: var(--text-dim); font-weight: 400; cursor: pointer; font-size: 12px; padding: 2px 6px; border-radius: 6px; }
+  .panel-head .pin:hover { color: #fff; background: var(--glass); }
+
+  .panel-body { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; max-height: 55vh; overflow-y: auto; }
+  .panel-body::-webkit-scrollbar { width: 4px; }
+  .panel-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 4px; }
+
+  .ctl-row { display: flex; flex-direction: column; gap: 6px; }
+  .ctl-label { font-size: 11px; color: var(--text-dim); letter-spacing: 1px; display: flex; justify-content: space-between; }
+  .ctl-label span:last-child { color: var(--accent2); font-weight: 600; }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+    border-radius: 4px; background: rgba(255,255,255,0.12); outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+    background: linear-gradient(135deg, #7c5cff, #00e5ff);
+    box-shadow: 0 0 10px rgba(124,92,255,0.7); cursor: pointer;
+  }
+
+  .themes { display: flex; gap: 8px; flex-wrap: wrap; }
+  .theme-chip {
+    width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
+    border: 2px solid transparent; transition: all .2s;
+    display: flex; align-items: center; justify-content: center; font-size: 10px; color: #fff;
+  }
+  .theme-chip.active { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 12px rgba(255,255,255,0.4); }
+
+  .toggles { display: flex; gap: 8px; flex-wrap: wrap; }
+  .toggle-btn {
+    font-size: 11px; padding: 6px 12px; border-radius: 999px;
+    border: 1px solid var(--glass-border); background: var(--glass);
+    color: var(--text-dim); cursor: pointer; transition: all .2s;
+  }
+  .toggle-btn.on { color: #fff; border-color: rgba(124,92,255,0.6); background: rgba(124,92,255,0.18); box-shadow: 0 0 10px rgba(124,92,255,0.25); }
+  .toggle-btn:hover { color: var(--text); }
+  .btn-row { display: flex; gap: 8px; }
+  .btn {
+    flex: 1; font-size: 12px; padding: 8px 0; border-radius: 10px;
+    border: 1px solid var(--glass-border); background: var(--glass);
+    color: var(--text); cursor: pointer; transition: all .2s; letter-spacing: 1px;
+  }
+  .btn:hover { background: rgba(124,92,255,0.2); border-color: rgba(124,92,255,0.5); }
+  .btn.primary { background: linear-gradient(135deg, rgba(124,92,255,0.35), rgba(0,229,255,0.25)); border-color: rgba(124,92,255,0.5); }
+
+  /* ===== 提示 toast ===== */
+  #toast {
+    position: fixed; top: 70px; left: 50%; transform: translateX(-50%) translateY(-16px);
+    z-index: 50; padding: 10px 22px; border-radius: 999px;
+    background: rgba(10,12,30,0.85); border: 1px solid rgba(124,92,255,0.5);
+    font-size: 13px; opacity: 0; transition: all .35s ease;
+    pointer-events: none; backdrop-filter: blur(10px);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 720px) {
+    #gestureGuide { display: none; }
+    #camBox { width: 140px; height: 105px; top: 58px; right: 10px; }
+    .logo span.txt { display: none; }
+    #panel { width: 230px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="scene"></canvas>
+
+<!-- 加载遮罩 -->
+<div id="loader">
+  <div class="loader-title">掌间星河</div>
+  <div class="loader-sub">AI GESTURE PARTICLE FIELD</div>
+  <div class="loader-bar-wrap"><div class="loader-bar" id="loaderBar"></div></div>
+  <div class="loader-tip" id="loaderTip">正在初始化粒子引擎…</div>
+</div>
+
+<!-- 设备状态诊断面板（点击右上角徽章弹出） -->
+<div id="camDiag" style="display:none;position:fixed;inset:0;z-index:215;background:rgba(5,6,15,0.92);backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:24px;">
+  <div style="max-width:520px;background:rgba(18,20,45,0.97);border:1px solid rgba(124,92,255,0.4);border-radius:16px;padding:26px 30px;color:#fff;font-family:'Microsoft YaHei','PingFang SC',sans-serif;box-shadow:0 20px 60px rgba(0,0,0,0.6);">
+    <div style="font-size:20px;font-weight:700;margin-bottom:16px;background:linear-gradient(90deg,#7c5cff,#00e5ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;">🛠 设备状态诊断</div>
+    <div id="diagAI" style="font-size:14px;padding:10px 14px;border-radius:8px;background:rgba(255,255,255,0.06);margin-bottom:10px;line-height:1.6;">AI 模型：检测中…</div>
+    <div id="diagCam" style="font-size:14px;padding:10px 14px;border-radius:8px;background:rgba(255,255,255,0.06);margin-bottom:6px;line-height:1.6;">摄像头：检测中…</div>
+    <div id="diagHint" style="font-size:13px;color:rgba(255,255,255,0.75);padding:10px 14px;border-radius:8px;background:rgba(0,0,0,0.35);margin-top:10px;line-height:1.8;display:none;"></div>
+    <div id="diagBtns" style="display:flex;gap:10px;margin-top:18px;"></div>
+  </div>
+</div>
+
+<!-- 摄像头权限被拒引导覆盖层 -->
+<div id="camPermHint" style="display:none;position:fixed;inset:0;z-index:210;background:rgba(5,6,15,0.92);backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:24px;">
+  <div style="max-width:560px;background:rgba(60,20,20,0.95);border:1px solid rgba(255,107,107,0.5);border-radius:16px;padding:28px 32px;color:#fff;font-family:'Microsoft YaHei','PingFang SC',sans-serif;box-shadow:0 20px 60px rgba(0,0,0,0.6);">
+    <div style="font-size:22px;font-weight:700;margin-bottom:12px;background:linear-gradient(90deg,#ff6b6b,#ffd93d);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;">🚫 摄像头权限被拒绝</div>
+    <div id="camPermDetail" style="font-size:14px;color:rgba(255,255,255,0.85);line-height:1.8;margin-bottom:18px;"></div>
+    <div style="background:rgba(0,0,0,0.4);border-radius:10px;padding:14px 18px;font-size:13px;line-height:2;margin-bottom:18px;border-left:3px solid #ff6b6b;">
+      <b style="color:#ffd93d">📌 解锁步骤（Chrome / Edge）：</b><br>
+      <b>①</b> 点击地址栏最左侧的 <b style="color:#fff">🔒 / ⚠️ / ⓘ</b> 图标<br>
+      <b>②</b> 找到 <b style="color:#fff">"摄像头"</b> → 改为 <b style="color:#51f0a8">"允许"</b><br>
+      <b>③</b> 点击下方 <b style="color:#ffd93d">"🔄 刷新页面"</b> 按钮（弹窗才会重新出现）
+    </div>
+    <div style="display:flex;gap:10px;">
+      <button onclick="hideCamPermHint()" style="flex:1;padding:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:8px;color:#fff;cursor:pointer;font-size:13px;">关闭（继续鼠标模式）</button>
+      <button onclick="location.reload()" style="flex:1;padding:10px;background:linear-gradient(135deg,#ff6b6b,#ffd93d);border:none;border-radius:8px;color:#fff;cursor:pointer;font-size:13px;font-weight:600;">🔄 我已允许，刷新页面</button>
+    </div>
+  </div>
+</div>
+
+<!-- file:// 引导覆盖层（浏览器禁止 fetch 本地文件，必须用 http:// 方式） -->
+<div id="fileProtocolHint" style="display:none;position:fixed;inset:0;z-index:200;background:rgba(5,6,15,0.92);backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:24px;">
+  <div style="max-width:560px;background:rgba(20,22,50,0.95);border:1px solid rgba(124,92,255,0.4);border-radius:16px;padding:28px 32px;color:#fff;font-family:'Microsoft YaHei','PingFang SC',sans-serif;box-shadow:0 20px 60px rgba(0,0,0,0.6);">
+    <div style="font-size:22px;font-weight:700;margin-bottom:12px;background:linear-gradient(90deg,#7c5cff,#00e5ff);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;">⚠ 检测到通过文件直接打开</div>
+    <div style="font-size:14px;color:rgba(255,255,255,0.8);line-height:1.8;margin-bottom:18px;">
+      当前使用 <b style="color:#ffd93d">file://</b> 协议访问，浏览器 <b>禁止 fetch 本地文件</b>，
+      导致 MediaPipe 手势模型加载失败。粒子仍可在背景正常渲染（鼠标操控可用），
+      但需要使用本地服务器方式才能启用手势识别。
+    </div>
+    <div id="probeMsg" style="background:rgba(0,0,0,0.4);border-radius:10px;padding:14px 18px;font-size:13px;line-height:2;margin-bottom:14px;border-left:3px solid #7c5cff;">
+      <b style="color:#00e5ff">📌 启动本地服务器（任选其一）：</b><br>
+      <b style="color:#fff">方法 ①</b> 双击本目录里的 <b style="color:#ffd93d">启动服务器.bat</b>（自动打开浏览器）<br>
+      <b style="color:#fff">方法 ②</b> 在本目录打开命令行，执行：<br>
+      <code style="background:#000;color:#0f0;padding:4px 10px;border-radius:4px;display:inline-block;margin-top:4px;font-family:monospace;">python -m http.server 8800</code><br>
+      然后访问：<b style="color:#7c5cff">http://localhost:8800/index.html</b>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <button onclick="document.getElementById('fileProtocolHint').style.display='none'" style="flex:1;padding:10px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);border-radius:8px;color:#fff;cursor:pointer;font-size:13px;">忽略（鼠标模式继续）</button>
+      <button id="jumpBtn" onclick="tryAutoStartServer()" style="flex:1;padding:10px;background:linear-gradient(135deg,#7c5cff,#00e5ff);border:none;border-radius:8px;color:#fff;cursor:pointer;font-size:13px;font-weight:600;">🚀 一键启动服务器</button>
+    </div>
+  </div>
+</div>
+
+<!-- 顶栏 -->
+<div id="topbar">
+  <div class="logo"><span class="dot"></span><span class="txt">掌间星河 · GESTURE PARTICLES</span></div>
+  <div id="camBadge"><span class="status-dot" id="camStatusDot"></span><span id="camStatusText">启动摄像头</span></div>
+</div>
+
+<!-- 摄像头预览 -->
+<div id="camBox">
+  <video id="camVideo" playsinline muted></video>
+  <canvas id="camCanvas"></canvas>
+</div>
+
+<!-- 手势模式卡 -->
+<div id="modeCard">
+  <span class="mode-icon" id="modeIcon">🌌</span>
+  <span class="mode-name" id="modeName">离散星云</span>
+  <span class="mode-desc" id="modeDesc">自由漫游 · 掌心驱散</span>
+</div>
+
+<!-- 手势指南 -->
+<div id="gestureGuide">
+  <span class="g-close" onclick="document.getElementById('gestureGuide').style.display='none'">✕</span>
+  <b>🖐 手势说明</b><br>
+  ✊ 握拳 → 黑洞漩涡<br>
+  ☝️ 1指 → 爱心<br>
+  ✌️ 2指 → 银河漩涡<br>
+  🤟 3指 → DNA 双螺旋<br>
+  🖖 4指 → 指尖风暴<br>
+  🖐 张掌 → 球体 · 掌心推斥<br>
+  🤲 双手 → 能量连线<br>
+  💻 无摄像头时可用鼠标替代
+</div>
+
+<!-- 控制面板 -->
+<div id="panelToggle" title="控制面板">⚙</div>
+<div id="panel" class="collapsed">
+  <div class="panel-head">控制面板 <span class="pin" onclick="document.getElementById('panel').classList.add('collapsed')">—</span></div>
+  <div class="panel-body">
+    <div class="ctl-row">
+      <div class="ctl-label"><span>粒子数量</span><span id="vCount">5000</span></div>
+      <input type="range" id="sCount" min="300" max="15000" step="100" value="5000">
+    </div>
+    <div class="ctl-row">
+      <div class="ctl-label"><span>运动速度</span><span id="vSpeed">1.0</span></div>
+      <input type="range" id="sSpeed" min="0.2" max="3" step="0.1" value="1.0">
+    </div>
+    <div class="ctl-row">
+      <div class="ctl-label"><span>手势力量</span><span id="vPower">1.0</span></div>
+      <input type="range" id="sPower" min="0.2" max="2.5" step="0.1" value="1.0">
+    </div>
+    <div class="ctl-row">
+      <div class="ctl-label"><span>粒子大小</span><span id="vSize">2.4</span></div>
+      <input type="range" id="sSize" min="1" max="6" step="0.2" value="2.4">
+    </div>
+    <div class="ctl-row">
+      <div class="ctl-label"><span>连线距离</span><span id="vLink">55</span></div>
+      <input type="range" id="sLink" min="0" max="160" step="5" value="55">
+    </div>
+    <div class="ctl-row">
+      <div class="ctl-label"><span>主题</span></div>
+      <div class="themes" id="themes"></div>
+    </div>
+    <div class="ctl-row">
+      <div class="toggles">
+        <button class="toggle-btn on" data-t="trail">尾迹拖影</button>
+        <button class="toggle-btn on" data-t="links">霓虹连线</button>
+        <button class="toggle-btn on" data-t="skeleton">手部骨架</button>
+        <button class="toggle-btn" data-t="camBox">摄像头窗</button>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn primary" id="btnBurst">💥 粒子爆发</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn" id="btnReset">重置</button>
+      <button class="btn" id="btnLock">🔓 锁定模式</button>
+    </div>
+    <div style="font-size:10px;color:var(--text-dim);text-align:center;padding-top:2px;">空格:暂停 · C:换主题 · F:全屏 · H:隐藏面板</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- Google MediaPipe Hands（本地 vendor 版，完全离线，file:// 双击即用） -->
+<script src="vendor/hands.js"></script>
+
+<script>
+'use strict';
+
+/* ================================================================
+ * 掌间星河 —— AI 手势粒子场
+ * 技术：Google MediaPipe Hands（本地 vendor 版，完全离线） + Canvas 发光粒子引擎
+ * 灵感：GitHub 开源项目 hand-controlled-particle-system /
+ *       gesture-particle-system / Gesture-Galaxy（掌间星河）
+ * ================================================================ */
+
+// ===================== 基础工具 =====================
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp  = (a, b, t) => a + (b - a) * t;
+const rand  = (a, b) => a + Math.random() * (b - a);
+const dist2 = (x1, y1, x2, y2) => { const dx = x2 - x1, dy = y2 - y1; return dx * dx + dy * dy; };
+const dist  = (x1, y1, x2, y2) => Math.sqrt(dist2(x1, y1, x2, y2));
+
+// ===================== 状态 =====================
+const S = {
+  W: innerWidth, H: innerHeight, DPR: Math.min(devicePixelRatio || 1, 2),
+  running: true, paused: false,
+  count: 5000, speed: 1.0, power: 1.0, psize: 2.4, linkDist: 55,
+  theme: 0, trail: true, links: true, skeleton: true,
+  mode: 'free',            // free | heart | galaxy | dna | sphere | vortex | storm
+  modeLocked: false,
+  hands: [],               // 当前手部数据（平滑后）
+  handsRaw: [],
+  camOn: false,
+  camError: null,          // 摄像头失败原因（供诊断面板显示）
+  camBlocked: false,       // 摄像头权限被永久拒绝
+  useMouse: false,
+  spawnTrail: 0,
+  // HUD 状态
+  mpLoaded: false,         // HandLandmarker 是否加载完成
+  mpError: null,           // 模型加载错误
+  videoReady: false,       // 摄像头视频流是否就绪
+  handsDetected: 0,        // 当前检测到的手数量
+  fps: 0,                  // 实际 FPS
+  fpsAccum: 0, fpsFrames: 0, fpsLast: 0,
+};
+
+// ===================== 主题 =====================
+const THEMES = [
+  { name: '幻彩霓虹', desc: '全色域流光', hueFn: p => (p.hueBase + p.id * 0.6) % 360, bg: 'rgba(5,6,15,0.55)' },
+  { name: '赛博朋克', desc: '紫粉电光',   hueFn: p => 300 + Math.sin(p.id * 0.11) * 60, bg: 'rgba(8,5,18,0.57)' },
+  { name: '烈焰熔岩', desc: '炽热橙红',   hueFn: p => 8 + p.id % 30,                   bg: 'rgba(12,4,4,0.57)' },
+  { name: '深海幽蓝', desc: '静谧极光',   hueFn: p => 200 + Math.sin(p.id * 0.07) * 40, bg: 'rgba(3,8,20,0.57)' },
+  { name: '精灵森林', desc: '翠绿生机',   hueFn: p => 100 + p.id % 45,                 bg: 'rgba(3,10,6,0.57)' },
+];
+let currentTheme = THEMES[0];
+
+// ===================== 画布 =====================
+const cv = document.getElementById('scene');
+const ctx = cv.getContext('2d', { alpha: false });
+
+// ===================== 空间网格（连线优化）=====================
+const CELL = 90;
+let grid = new Map();
+function buildGrid() {
+  grid = new Map();
+  const cols = Math.ceil(S.W / CELL) + 1, rows = Math.ceil(S.H / CELL) + 1;
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) grid.set(x + ',' + y, []);
+}
+function gridKeyOf(x, y) { return (x / CELL | 0) + ',' + (y / CELL | 0); }
+
+function resize() {
+  S.W = innerWidth; S.H = innerHeight;
+  cv.width = S.W * S.DPR; cv.height = S.H * S.DPR;
+  cv.style.width = S.W + 'px'; cv.style.height = S.H + 'px';
+  ctx.setTransform(S.DPR, 0, 0, S.DPR, 0, 0);
+  buildGrid();
+}
+addEventListener('resize', resize);
+resize();
+
+// ===================== 发光精灵 (预渲染色板) =====================
+const SPRITES = [];
+(function buildSprites() {
+  for (let h = 0; h < 360; h += 15) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    // 中心更亮更集中，边缘快速衰减（解决模糊）
+    grad.addColorStop(0,    `hsla(${h},100%,92%,1)`);
+    grad.addColorStop(0.15, `hsla(${h},100%,78%,0.9)`);
+    grad.addColorStop(0.35, `hsla(${h},100%,62%,0.5)`);
+    grad.addColorStop(0.6,  `hsla(${h},100%,52%,0.18)`);
+    grad.addColorStop(1,    `hsla(${h},100%,50%,0)`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    SPRITES.push(c);
+  }
+})();
+const spriteFor = hue => SPRITES[Math.round(((hue % 360) + 360) % 360 / 15) % 24];
+
+// ===================== 粒子 =====================
+let particles = [];
+let partPool = [];
+
+function makeParticle(x, y) {
+  const id = Math.random() * 100000;
+  return {
+    id,
+    x, y,
+    vx: rand(-0.3, 0.3), vy: rand(-0.3, 0.3),
+    size: rand(0.7, 1.4),
+    hueBase: rand(0, 360),
+    hue: 0,
+    baseX: x, baseY: y,        // 形态锚点
+    ox: x, oy: y,              // 上一帧位置（用于尾迹判断，其实尾迹靠残影）
+    life: 1,
+    isFx: false,               // 是否特效粒子（喷射/爆炸）
+    phase: rand(0, Math.PI * 2),  // 漂浮相位（保证丝滑不同步）
+    freq: rand(0.25, 0.8),        // 漂浮频率
+  };
+}
+
+function resetCount(n) {
+  const target = Math.max(100, Math.min(n, 12000));
+  S.count = target;
+  // 增
+  while (particles.length < target) {
+    const p = partPool.length ? partPool.pop() : makeParticle(Math.random() * S.W, Math.random() * S.H);
+    p.x = Math.random() * S.W; p.y = Math.random() * S.H;
+    p.ox = p.x; p.oy = p.y;
+    p.vx = rand(-0.3, 0.3); p.vy = rand(-0.3, 0.3);
+    p.life = 1; p.isFx = false;
+    particles.push(p);
+  }
+  // 减
+  if (particles.length > target) {
+    partPool.push(...particles.splice(target));
+  }
+}
+
+// 特效粒子：从某个点爆发
+function spawnFx(x, y, n, hue, spd) {
+  for (let i = 0; i < n; i++) {
+    const p = partPool.length ? partPool.pop() : makeParticle(x, y);
+    const a = Math.random() * Math.PI * 2;
+    const s = spd * rand(0.3, 1.3);
+    p.x = x; p.y = y; p.ox = x; p.oy = y;
+    p.vx = Math.cos(a) * s; p.vy = Math.sin(a) * s;
+    p.size = rand(0.6, 1.6);
+    p.hueBase = hue + rand(-25, 25);
+    p.life = 1;
+    p.age = 0;          // 出生时间：用于淡入（避免凭空闪烁）
+    p.isFx = true;
+    particles.push(p);
+  }
+  while (particles.length > S.count + 1200) partPool.push(particles.shift());
+}
+
+// ===================== 形态生成 =====================
+// 返回归一化(0-1)坐标数组，由粒子 index 取
+const SHAPE = {
+  heart(t) { // 参数 t in [0,1)
+    const a = t * Math.PI * 2;
+    const x = 16 * Math.pow(Math.sin(a), 3);
+    const y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
+    return [x / 19, -y / 19]; // 归一化到 -1..1
+  },
+  galaxy(t, time) {
+    const r = Math.sqrt(t) * 0.42;
+    const a = t * 12 + time * 0.15;
+    return [Math.cos(a) * r, Math.sin(a) * r * 0.55];
+  },
+  dna(t, time) {
+    const y = t * 1.4 - 0.7;
+    const a = t * 14 + time * 0.4;
+    const r = 0.16;
+    return [Math.cos(a) * r, y, Math.sin(a) * r]; // 返回 z
+  },
+  sphere(t, time) {
+    // 黄金螺旋均匀球面点
+    const ga = t * Math.PI * 2;
+    const phi = Math.acos(1 - 2 * t);
+    const r = 0.42;
+    const z = Math.cos(phi) * r;
+    const rr = Math.sin(phi) * r;
+    const rot = time * 0.25;
+    const ca = Math.cos(rot), sa = Math.sin(rot);
+    return [ca * Math.cos(ga) * rr - sa * z, Math.sin(ga) * rr, sa * Math.cos(ga) * rr + ca * z];
+  },
+  vortex(t, time) {
+    const r = Math.sqrt(t) * 0.5;
+    const a = t * 16 - time * 1.6;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  },
+};
+
+// ===================== 手部数据管理 =====================
+const handSmooth = [];   // 平滑后的手（最多2只）
+for (let i = 0; i < 2; i++) handSmooth.push({
+  present: false, palm: {x: 0, y: 0}, tips: [], fist: false,
+  fingers: 0, vel: {x: 0, y: 0}, prevPalm: {x: 0, y: 0},
+});
+
+// MediaPipe 21 关键点索引
+const TIP = [4, 8, 12, 16, 20];     // 指尖
+const PIP = [3, 6, 10, 14, 18];     // 指间关节
+const MCP = [2, 5, 9, 13, 17];      // 指根
+const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+
+function onResults(results) {
+  // 渲染骨架到小窗
+  if (S.skeleton && S.camOn) drawSkeleton(results);
+
+  const handsOut = [];
+  // HandLandmarker 返回 results.landmarks（新版 API）
+  const landmarks = results.landmarks || results.multiHandLandmarks || [];
+  S.handsDetected = landmarks.length;
+  if (landmarks.length > 0) {
+    for (const lm of landmarks) {
+      handsOut.push(lmToHand(lm));
+    }
+  }
+  // 平滑写入
+  for (let i = 0; i < 2; i++) {
+    const h = handSmooth[i];
+    const raw = handsOut[i];
+    if (raw) {
+      const k = 0.35;
+      const px = h.present ? h.palm.x : raw.palm.x;
+      const py = h.present ? h.palm.y : raw.palm.y;
+      h.prevPalm.x = px; h.prevPalm.y = py;
+      h.palm.x = lerp(px, raw.palm.x, k);
+      h.palm.y = lerp(py, raw.palm.y, k);
+      if (!h.tips || h.tips.length !== 5) {
+        h.tips = raw.tips.map(t => ({ x: t.x, y: t.y }));
+      } else {
+        for (let j = 0; j < 5; j++) {
+          h.tips[j].x = lerp(h.tips[j].x, raw.tips[j].x, k);
+          h.tips[j].y = lerp(h.tips[j].y, raw.tips[j].y, k);
+        }
+      }
+      h.fingers = raw.fingers;
+      h.fist = raw.fist;
+      h.present = true;
+      h.vel.x = (h.palm.x - h.prevPalm.x) * 60;
+      h.vel.y = (h.palm.y - h.prevPalm.y) * 60;
+      h.rawTips = raw.tips;
+      h.rawPalm = raw.palm;
+    } else {
+      h.present = false;
+    }
+  }
+}
+
+function lmToHand(lm) {
+  const W = S.W, H = S.H;
+  // 镜像映射：屏幕 x = (1 - lm.x) * W
+  const m = p => ({ x: (1 - p.x) * W, y: p.y * H });
+  const palm = m(lm[9] || lm[0]);
+  const tips = TIP.map(i => m(lm[i]));
+  // 手指伸直检测：指尖到腕关节距离 > 指根到腕关节距离（方向无关，鲁棒）
+  const wrist = lm[0];
+  const extended = [];
+  for (let f = 0; f < 5; f++) {
+    const dTip = dist(lm[TIP[f]].x, lm[TIP[f]].y, wrist.x, wrist.y);
+    const dMcp = dist(lm[MCP[f]].x, lm[MCP[f]].y, wrist.x, wrist.y);
+    // 阈值 1.08 让检测更宽松，不易误判
+    extended.push(dTip > dMcp * 1.08);
+  }
+  const fingerCount = extended.slice(1).filter(Boolean).length; // 拇指不计，更稳定
+  const fist = fingerCount === 0; // 严格握拳：四指全弯
+  return { palm, tips, fingers: fingerCount, fist, extended };
+}
+
+// 绘制手部骨架（小窗）
+const HAND_CONN = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function drawSkeleton(results) {
+  const c = document.getElementById('camCanvas');
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  const landmarks = results.landmarks || results.multiHandLandmarks || [];
+  for (const lm of landmarks) {
+    const x = p => p.x * c.width, y = p => p.y * c.height;
+    g.strokeStyle = 'rgba(124,92,255,0.85)';
+    g.lineWidth = 2;
+    for (const [a, b] of HAND_CONN) {
+      g.beginPath();
+      g.moveTo(x(lm[a]), y(lm[a]));
+      g.lineTo(x(lm[b]), y(lm[b]));
+      g.stroke();
+    }
+    for (const p of lm) {
+      g.fillStyle = 'rgba(0,229,255,0.9)';
+      g.beginPath();
+      g.arc(x(p), y(p), 3, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+}
+
+// ===================== 手势 → 模式 =====================
+const MODE_META = {
+  free:    { icon: '🌌', name: '离散星云',   desc: '自由漫游 · 掌心驱散' },
+  heart:   { icon: '❤️', name: '爱心凝聚',   desc: '粒子汇聚成爱心' },
+  galaxy:  { icon: '🌌', name: '银河漩涡',   desc: '双指召唤银河' },
+  dna:     { icon: '🧬', name: 'DNA 螺旋',   desc: '三指构建生命密码' },
+  sphere:  { icon: '🪐', name: '粒子星球',   desc: '张掌凝聚星球' },
+  vortex:  { icon: '🌀', name: '黑洞漩涡',   desc: '握拳创造黑洞' },
+  storm:   { icon: '⚡', name: '指尖风暴',   desc: '四指引燃风暴' },
+};
+
+function updateModeFromHands() {
+  if (S.modeLocked) return;
+  const h1 = handSmooth[0], h2 = handSmooth[1];
+  if (!h1.present && !h2.present) { S.mode = 'free'; return; }
+  if (h1.present && h2.present) { S.mode = 'free'; return; } // 双手 → 自由 + 连线特效
+  const h = h1.present ? h1 : h2;
+  const f = h.fingers;
+  if (h.fist || f <= 0) S.mode = 'vortex';
+  else if (f === 1) S.mode = 'heart';
+  else if (f === 2) S.mode = 'galaxy';
+  else if (f === 3) S.mode = 'dna';
+  else if (f === 4) S.mode = 'storm';
+  else S.mode = 'sphere';
+}
+
+let lastModeName = '';
+function syncModeUI() {
+  const m = MODE_META[S.mode];
+  document.getElementById('modeIcon').textContent = m.icon;
+  document.getElementById('modeName').textContent = m.name;
+  document.getElementById('modeDesc').textContent = m.desc;
+  if (S.mode !== lastModeName) {
+    lastModeName = S.mode;
+    const card = document.getElementById('modeCard');
+    card.classList.add('pulse');
+    setTimeout(() => card.classList.remove('pulse'), 600);
+  }
+}
+
+// ===================== 形态目标更新 =====================
+let formTime = 0;
+let targetsNeedRebuild = true;
+function rebuildTargets() {
+  const n = particles.length;
+  // 形态中心跟随第一只手的手掌（有手时），否则屏幕中心
+  const leadHand = handSmooth.find(h => h.present);
+  const hcx = leadHand ? leadHand.palm.x : S.W / 2;
+  const hcy = leadHand ? leadHand.palm.y : S.H / 2;
+  const cx = clamp(hcx, S.W * 0.18, S.W * 0.82);
+  const cy = clamp(hcy, S.H * 0.18, S.H * 0.82);
+  for (let i = 0; i < n; i++) {
+    const p = particles[i];
+    const t = n > 1 ? i / (n - 1) : 0.5;
+    let tx = cx, ty = cy, tz = 0;
+    const k = Math.min(S.W, S.H);
+    switch (S.mode) {
+      case 'heart': {
+        const [hx, hy] = SHAPE.heart(t + p.id * 0.000001);
+        tx = cx + hx * k * 0.32;
+        ty = cy + hy * k * 0.32;
+        tz = Math.sin(t * 30) * 0.3;
+        break;
+      }
+      case 'galaxy': {
+        const [gx, gy] = SHAPE.galaxy(t, formTime);
+        tx = cx + gx * k * 0.55;
+        ty = cy + gy * k * 0.55;
+        tz = Math.cos(t * 20 + formTime) * 0.4;
+        break;
+      }
+      case 'dna': {
+        const [dx, dy, dz] = SHAPE.dna(t, formTime);
+        tx = cx + dx * k * 0.5;
+        ty = cy + dy * k * 0.42;
+        tz = dz;
+        break;
+      }
+      case 'sphere': {
+        const [sx, sy, sz] = SHAPE.sphere(t, formTime);
+        tx = cx + sx * k * 0.5;
+        ty = cy + sy * k * 0.5;
+        tz = sz;
+        break;
+      }
+      case 'vortex': {
+        const [vx, vy] = SHAPE.vortex(t, formTime);
+        tx = cx + vx * k * 0.45;
+        ty = cy + vy * k * 0.45;
+        tz = Math.sin(t * 10 + formTime * 2) * 0.3;
+        break;
+      }
+      case 'storm': {
+        tx = cx + (Math.random() - 0.5) * k * 1.3;
+        ty = cy + (Math.random() - 0.5) * k * 1.3;
+        tz = rand(-0.5, 0.5);
+        break;
+      }
+      default: {
+        tx = p.baseX; ty = p.baseY; tz = 0;
+      }
+    }
+    p.tx = tx; p.ty = ty; p.tz = tz;
+  }
+}
+
+// ===================== 鼠标回退交互 =====================
+const mouse = { x: -999, y: -999, down: false, px: -999, py: -999, vx: 0, vy: 0, mode: 'push' };
+addEventListener('mousemove', e => {
+  mouse.px = mouse.x; mouse.py = mouse.y;
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  mouse.vx = mouse.x - mouse.px; mouse.vy = mouse.y - mouse.py;
+  if (!S.camOn) S.useMouse = true;
+});
+addEventListener('mousedown', e => { mouse.down = true; S.useMouse = true; });
+addEventListener('mouseup', () => { mouse.down = false; });
+addEventListener('touchmove', e => {
+  const t = e.touches[0];
+  mouse.px = mouse.x; mouse.py = mouse.y;
+  mouse.x = t.clientX; mouse.y = t.clientY;
+  mouse.vx = mouse.x - mouse.px; mouse.vy = mouse.y - mouse.py;
+  S.useMouse = true;
+}, { passive: true });
+addEventListener('touchstart', e => { mouse.down = true; S.useMouse = true; }, { passive: true });
+addEventListener('touchend', () => { mouse.down = false; });
+
+// ===================== 力场计算（手势 + 鼠标） =====================
+function applyInteractions(p, dt) {
+  const P = S.power;
+  const anyHand = handSmooth.some(h => h.present);
+
+  // ---- 手势交互 ----
+  if (S.camOn && anyHand) {
+    for (const h of handSmooth) {
+      if (!h.present) continue;
+      const px = h.palm.x, py = h.palm.y;
+
+      if (S.mode === 'vortex' && h.fist) {
+        // 黑洞：螺旋吸入（力柔和化，避免粒子乱飞）
+        const dx = px - p.x, dy = py - p.y;
+        const d2 = dx * dx + dy * dy;
+        const R = 260 * P;
+        if (d2 < R * R && d2 > 4) {
+          const d = Math.sqrt(d2);
+          const f = (1 - d / R) * 750 * P;
+          const tx = -dy / d, ty = dx / d; // 切向
+          p.vx += (dx / d * f * 0.9 + tx * f * 0.6) * dt;
+          p.vy += (dy / d * f * 0.9 + ty * f * 0.6) * dt;
+        }
+      } else {
+        // 掌心推斥
+        const dx = p.x - px, dy = p.y - py;
+        const d2 = dx * dx + dy * dy;
+        const R = 140 * P;
+        if (d2 < R * R && d2 > 1) {
+          const d = Math.sqrt(d2);
+          const f = (1 - d / R) * 200 * P;
+          p.vx += dx / d * f * dt;
+          p.vy += dy / d * f * dt;
+        }
+        // 指尖吸引/牵引
+        if (h.tips) for (const tip of h.tips) {
+          const tdx = tip.x - p.x, tdy = tip.y - p.y;
+          const td2 = tdx * tdx + tdy * tdy;
+          const TR = 85 * P;
+          if (td2 < TR * TR && td2 > 1) {
+            const d = Math.sqrt(td2);
+            const f = (1 - d / TR) * 240 * P;
+            p.vx += tdx / d * f * dt;
+            p.vy += tdy / d * f * dt;
+          }
+        }
+      }
+    }
+  }
+
+  // ---- 鼠标交互 ----
+  if (S.useMouse && (mouse.x > -900)) {
+    const dx = p.x - mouse.x, dy = p.y - mouse.y;
+    const d2 = dx * dx + dy * dy;
+    const R = mouse.down ? 320 : 150;
+    if (d2 < R * R && d2 > 1) {
+      const d = Math.sqrt(d2);
+      const f = (1 - d / R) * (mouse.down ? 700 : 220) * P;
+      p.vx += dx / d * f * dt;
+      p.vy += dy / d * f * dt;
+      if (mouse.down) { // 按下时加切向旋转
+        p.vx += -dy / d * f * 0.5 * dt;
+        p.vy += dx / d * f * 0.5 * dt;
+      }
+    }
+  }
+}
+
+// ===================== 指尖喷射 / 风暴特效 =====================
+function emitEffects(dt) {
+  const P = S.power;
+  // 手势喷射（仅风暴模式持续喷射；自由/球体模式低频点缀，避免杂乱）
+  if (S.camOn) for (const h of handSmooth) {
+    if (!h.present || !h.tips) continue;
+    const isStorm = S.mode === 'storm';
+    const isSparse = S.mode === 'free' || S.mode === 'sphere';
+    if (isStorm || isSparse) {
+      const prob = isStorm ? 0.5 : 0.03;   // 风暴高密度，其他低频点缀
+      for (let i = 0; i < h.tips.length; i++) {
+        const tip = h.tips[i];
+        if (Math.random() < prob * dt * 60 * P) {
+          spawnFx(tip.x, tip.y, 1, currentTheme.hueFn({ hueBase: (i * 72 + Math.random() * 30) % 360, id: 0 }), rand(1.5, 3.5));
+        }
+      }
+    }
+  }
+  // 鼠标点击爆发（更低频）
+  if (mouse.down && mouse.vx !== undefined) {
+    S.spawnTrail += dt;
+    if (S.spawnTrail > 0.05) {   // 约 20 个/秒 → 3 个/秒
+      S.spawnTrail = 0;
+      spawnFx(mouse.x, mouse.y, 1, currentTheme.hueFn({ hueBase: rand(0, 360), id: Math.random() * 100 }), rand(2, 5));
+    }
+  }
+}
+
+// ===================== 粒子更新 =====================
+function updateParticles(dt) {
+  const n = particles.length;
+  const spd = S.speed;
+  const linkD = S.linkDist;
+  const linkD2 = linkD * linkD;
+
+  for (let i = 0; i < n; i++) {
+    const p = particles[i];
+
+    if (p.isFx) {
+      // 特效粒子：淡入 → 自由衰减
+      p.age = (p.age || 0) + dt;
+      p.life -= dt * 1.4;
+      p.vx *= 0.985; p.vy *= 0.985;
+      p.x += p.vx * 60 * dt; p.y += p.vy * 60 * dt;
+      if (p.life <= 0) { partPool.push(p); particles[i] = particles[n - 1]; particles.pop(); i--; n = particles.length; continue; }
+    } else if (S.mode === 'free') {
+      // 自由漫游：强弹簧回到锚点 + 低频平滑漂浮（丝滑不跳变）+ 强阻尼
+      const ax = p.baseX - p.x, ay = p.baseY - p.y;
+      p.vx += ax * 0.55 * dt * 60;      // 弹簧力增强 ~9x：稳定回位
+      p.vy += ay * 0.55 * dt * 60;
+      // 低频正弦漂浮（替代随机布朗运动 → 运动丝滑）
+      p.vx += Math.sin(formTime * p.freq + p.phase) * 0.28 * spd * dt * 60;
+      p.vy += Math.cos(formTime * p.freq * 0.83 + p.phase * 1.7) * 0.28 * spd * dt * 60;
+      p.vx *= 0.90; p.vy *= 0.90;        // 强阻尼：快速收敛，杜绝乱晃
+      applyInteractions(p, dt);
+      p.x += p.vx * 60 * dt * spd;
+      p.y += p.vy * 60 * dt * spd;
+    } else {
+      // 形态模式：向目标点飞行（弹性增强 → 形态更紧致）
+      const k = 3.2;
+      const dx = p.tx - p.x, dy = p.ty - p.y;
+      p.vx += dx * k * dt * 8;
+      p.vy += dy * k * dt * 8;
+      p.vx *= 0.91; p.vy *= 0.91;
+      applyInteractions(p, dt);
+      p.x += p.vx * 60 * dt * spd;
+      p.y += p.vy * 60 * dt * spd;
+      // 呼吸缩放
+      p.tz = p.tz !== undefined ? p.tz : 0;
+    }
+
+    // 边界回弹（软）
+    if (p.x < -20) p.x = S.W + 18; else if (p.x > S.W + 20) p.x = -18;
+    if (p.y < -20) p.y = S.H + 18; else if (p.y > S.H + 20) p.y = -18;
+
+    // 颜色
+    p.hue = currentTheme.hueFn(p);
+
+    // 记录网格（用于连线）
+    if (S.links) {
+      const gx = (p.x / CELL) | 0, gy = (p.y / CELL) | 0;
+      const key = gx + ',' + gy;
+      let arr = grid.get(key);
+      if (!arr) { arr = []; grid.set(key, arr); }
+      arr.push(i);
+    }
+  }
+}
+
+// ===================== 渲染 =====================
+function render(t) {
+  ctx.globalCompositeOperation = 'source-over';
+  if (S.trail) {
+    ctx.fillStyle = currentTheme.bg;
+  } else {
+    ctx.fillStyle = '#05060f';
+  }
+  ctx.fillRect(0, 0, S.W, S.H);
+
+  ctx.globalCompositeOperation = 'lighter';
+
+  const linkD = S.linkDist;
+  const linkD2 = linkD * linkD;
+
+  // ---- 霓虹连线（空间网格加速，更淡更短 → 少白线） ----
+  if (S.links && linkD > 10) {
+    ctx.strokeStyle = 'rgba(150,150,255,0.09)';
+    ctx.lineWidth = 0.5;
+    const seen = new Set();
+    let drawn = 0;
+    for (const [key, arr] of grid) {
+      const [gx, gy] = key.split(',').map(Number);
+      for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
+        const nk = (gx + ox) + ',' + (gy + oy);
+        const nb = grid.get(nk);
+        if (!nb) continue;
+        for (const a of arr) {
+          if (seen.has(a)) continue;
+          const pa = particles[a];
+          for (const b of nb) {
+            if (b <= a) continue;
+            const pb = particles[b];
+            const dx = pa.x - pb.x, dy = pa.y - pb.y;
+            if (dx * dx + dy * dy < linkD2) {
+              ctx.beginPath();
+              ctx.moveTo(pa.x, pa.y);
+              ctx.lineTo(pb.x, pb.y);
+              ctx.stroke();
+              if (++drawn > 2200) break;
+            }
+          }
+          seen.add(a);
+          if (drawn > 2200) break;
+        }
+        if (drawn > 2200) break;
+      }
+      if (drawn > 2200) break;
+    }
+  }
+
+  // ---- 粒子本体：外层光晕（sprite）+ 内层清晰核心（实心圆） ----
+  const sizeMul = S.psize;
+  // 先画所有光晕（批量，低 alpha 避免堆叠过饱和成白线）
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    const zScale = p.tz !== undefined && p.tz ? (1 - p.tz * 0.45) : 1;
+    const haloSz = Math.max(4, p.size * sizeMul * zScale * 5);
+    // 特效粒子：淡入（age<0.18s 渐显）+ 随 life 衰减，避免突兀闪动
+    const fa = p.isFx ? Math.min((p.age || 0) * 5.5, 1) * p.life : 1;
+    ctx.globalAlpha = p.isFx ? fa * 0.35 : 0.35;
+    ctx.drawImage(spriteFor(p.hue), p.x - haloSz / 2, p.y - haloSz / 2, haloSz, haloSz);
+  }
+  // 再画所有清晰核心（固定颜色，低 alpha）
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    const zScale = p.tz !== undefined && p.tz ? (1 - p.tz * 0.45) : 1;
+    const coreR = Math.max(0.7, p.size * sizeMul * zScale * 0.7) * (p.isFx ? p.life : 1);
+    const fa = p.isFx ? Math.min((p.age || 0) * 5.5, 1) * p.life : 1;
+    ctx.globalAlpha = p.isFx ? fa : 0.7;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, coreR, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // ---- 双手能量线 ----
+  if (S.camOn && handSmooth[0].present && handSmooth[1].present) {
+    const a = handSmooth[0].palm, b = handSmooth[1].palm;
+    const grad = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+    grad.addColorStop(0, 'rgba(124,92,255,0.9)');
+    grad.addColorStop(1, 'rgba(0,229,255,0.9)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 2.5;
+    ctx.shadowBlur = 18;
+    ctx.shadowColor = '#7c5cff';
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.shadowBlur = 0;
+    // 中间能量球
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const pulse = 14 + Math.sin(t * 0.01) * 6;
+    ctx.drawImage(spriteFor(270), mx - pulse, my - pulse, pulse * 2, pulse * 2);
+    // 双手间粒子穿梭（低频，避免闪动）
+    if (Math.random() < 0.1) spawnFx(mx + rand(-30, 30), my + rand(-30, 30), 1, 260, rand(1, 2.5));
+  }
+
+  // ---- 手势标记（指尖光点 + 掌心光环） ----
+  if (S.camOn && S.skeleton) {
+    for (const h of handSmooth) {
+      if (!h.present) continue;
+      // 掌心光环
+      ctx.strokeStyle = 'rgba(124,92,255,0.7)';
+      ctx.lineWidth = 1.5;
+      const rr = 26 + Math.sin(t * 0.008 + h.palm.x) * 4;
+      ctx.beginPath();
+      ctx.arc(h.palm.x, h.palm.y, rr, 0, Math.PI * 2);
+      ctx.stroke();
+      if (h.tips) for (const tip of h.tips) {
+        ctx.drawImage(spriteFor(190), tip.x - 10, tip.y - 10, 20, 20);
+      }
+    }
+  }
+
+  // ---- 鼠标光标光效 ----
+  if (S.useMouse && mouse.x > -900) {
+    const glow = mouse.down ? 40 : 22;
+    ctx.drawImage(spriteFor(280), mouse.x - glow, mouse.y - glow, glow * 2, glow * 2);
+  }
+}
+
+// ===================== 主循环 =====================
+let lastT = performance.now();
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = clamp((now - lastT) / 1000, 0.001, 0.05);
+  lastT = now;
+
+  // FPS 统计（每秒更新一次）
+  S.fpsFrames++;
+  if (now - S.fpsLast >= 1000) {
+    S.fps = S.fpsFrames;
+    S.fpsFrames = 0;
+    S.fpsLast = now;
+  }
+
+  if (S.paused) return;
+
+  // 手势 → 模式
+  updateModeFromHands();
+  syncModeUI();
+
+  // 形态目标：跟随手掌 + 旋转呼吸动画（隔帧重算以节流）
+  formTime += dt;
+  S.frame = (S.frame || 0) + 1;
+  if (S.mode !== 'free' && S.mode !== 'storm' && (S.frame & 1) === 0) rebuildTargets();
+
+  // 特效发射
+  emitEffects(dt);
+
+  // 更新
+  updateParticles(dt);
+
+  // 渲染
+  render(now);
+
+  // HUD 更新
+  updateHUD();
+}
+requestAnimationFrame(loop);
+
+// ===================== HUD 实时状态 =====================
+function updateHUD() {
+  const el = document.getElementById('hud');
+  if (!el) return;
+  const camStatus = S.camOn
+    ? (S.handsDetected > 0 ? `🖐 ${S.handsDetected}` : '👀 等待手部')
+    : (S.camBlocked ? '📷✗ 权限拒' : '📷 关');
+  const mpStatus = S.mpLoaded ? ('AI ' + (S.usingLite ? '✓L' : '✓')) : (S.mpError ? 'AI ✗' : 'AI …');
+  el.textContent = `${mpStatus}  ${camStatus}  ${S.fps}fps  ${particles.length}p`;
+}
+
+// 创建 HUD 元素
+(function createHUD() {
+  const hud = document.createElement('div');
+  hud.id = 'hud';
+  hud.style.cssText = 'position:fixed;left:16px;top:52px;z-index:25;font-size:11px;font-family:monospace;color:rgba(255,255,255,0.45);pointer-events:none;text-shadow:0 0 4px rgba(0,0,0,0.8);';
+  document.body.appendChild(hud);
+})();
+
+// ===================== UI =====================
+// 主题
+const themeEl = document.getElementById('themes');
+THEMES.forEach((th, i) => {
+  const chip = document.createElement('div');
+  chip.className = 'theme-chip' + (i === 0 ? ' active' : '');
+  chip.style.background = `linear-gradient(135deg, hsl(${i * 72} 100% 60%), hsl(${i * 72 + 60} 100% 60%))`;
+  chip.title = th.name + ' · ' + th.desc;
+  chip.onclick = () => {
+    currentTheme = th; S.theme = i;
+    document.querySelectorAll('.theme-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    toast('主题：' + th.name);
+  };
+  themeEl.appendChild(chip);
+});
+
+// 滑块
+const bindRange = (id, vid, key, fmt) => {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    const v = parseFloat(el.value);
+    S[key] = v;
+    document.getElementById(vid).textContent = fmt ? fmt(v) : v;
+    if (key === 'count') resetCount(v);
+  });
+};
+bindRange('sCount', 'vCount', 'count', v => Math.round(v));
+bindRange('sSpeed', 'vSpeed', 'speed', v => v.toFixed(1));
+bindRange('sPower', 'vPower', 'power', v => v.toFixed(1));
+bindRange('sSize',  'vSize',  'psize',  v => v.toFixed(1));
+bindRange('sLink',  'vLink',  'linkDist', v => Math.round(v));
+
+// 开关
+document.querySelectorAll('.toggle-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const t = btn.dataset.t;
+    if (t === 'camBox') {
+      const box = document.getElementById('camBox');
+      box.classList.toggle('show');
+      btn.classList.toggle('on', box.classList.contains('show'));
+      return;
+    }
+    S[t] = !S[t];
+    btn.classList.toggle('on', S[t]);
+  });
+});
+
+// 按钮
+document.getElementById('btnBurst').addEventListener('click', () => {
+  burstAll();
+});
+document.getElementById('btnReset').addEventListener('click', () => {
+  resetCount(S.count);
+  S.mode = 'free';
+  targetsNeedRebuild = true;
+  toast('已重置');
+});
+const lockBtn = document.getElementById('btnLock');
+lockBtn.addEventListener('click', () => {
+  S.modeLocked = !S.modeLocked;
+  lockBtn.textContent = S.modeLocked ? '🔒 已锁定' : '🔓 锁定模式';
+  lockBtn.classList.toggle('on', S.modeLocked);
+  toast(S.modeLocked ? '手势模式已锁定' : '手势模式已解锁');
+});
+
+// 面板折叠
+document.getElementById('panelToggle').addEventListener('click', () => {
+  const p = document.getElementById('panel');
+  p.classList.toggle('collapsed');
+  document.getElementById('panelToggle').classList.toggle('hidden', !p.classList.contains('collapsed'));
+});
+
+// 键盘
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); S.paused = !S.paused; toast(S.paused ? '⏸ 已暂停' : '▶ 继续'); }
+  else if (e.key === 'c' || e.key === 'C') {
+    const next = (S.theme + 1) % THEMES.length;
+    document.querySelectorAll('.theme-chip')[next].click();
+  }
+  else if (e.key === 'h' || e.key === 'H') {
+    const p = document.getElementById('panel');
+    p.classList.toggle('collapsed');
+    document.getElementById('panelToggle').classList.toggle('hidden', !p.classList.contains('collapsed'));
+  }
+  else if (e.key === 'f' || e.key === 'F') {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+  }
+});
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 1600);
+}
+
+function burstAll() {
+  for (let i = 0; i < Math.min(60, S.count / 40); i++) {
+    spawnFx(Math.random() * S.W, Math.random() * S.H, 18, rand(0, 360), 6);
+  }
+  toast('💥 粒子爆发！');
+}
+
+// ===================== 摄像头初始化 =====================
+let cameraStarted = false;
+let hands = null;            // MediaPipe Hands 实例（本地 vendor）
+let lastVideoTime = -1;      // 避免重复推理同一帧
+let handsProcessing = false; // send 串行锁
+let videoStream = null;
+
+// ---- 关闭页面/停止程序时释放摄像头（防止指示灯常亮） ----
+function stopCameraStream() {
+  if (videoStream) {
+    try { videoStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    videoStream = null;
+  }
+  const video = document.getElementById('camVideo');
+  if (video && video.srcObject) {
+    try { video.srcObject = null; } catch (e) {}
+  }
+  S.camOn = false;
+  S.videoReady = false;
+}
+addEventListener('pagehide', stopCameraStream);
+addEventListener('beforeunload', stopCameraStream);
+addEventListener('unload', stopCameraStream);
+// 页面切到后台时也停流（回到前台时自动重新获取）
+addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    stopCameraStream();
+  } else if (document.visibilityState === 'visible' && cameraStarted) {
+    // 回到前台自动重新开摄像头
+    startCamera();
+  }
+});
+
+// ---- 环境检测 ----
+function envCheck() {
+  const issues = [];
+  if (!window.isSecureContext) {
+    issues.push('当前页面不是安全上下文（需 https 或 localhost），摄像头被浏览器禁用');
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    issues.push('当前浏览器不支持摄像头 API（请用 Chrome / Edge / Firefox）');
+  }
+  if (typeof Hands === 'undefined') {
+    issues.push('手势识别库加载失败（vendor/hands.js 缺失）');
+  }
+  return issues;
+}
+
+async function startCamera() {
+  const tip = document.getElementById('loaderTip');
+  const bar = document.getElementById('loaderBar');
+
+  // ---- 0. 环境检测 ----
+  const issues = envCheck();
+  if (issues.length) {
+    console.warn('环境检测问题:', issues);
+  }
+
+  tip.textContent = '正在并行启动摄像头与手势模型…';
+  bar.style.width = '30%';
+
+  // ---- 摄像头与模型并行加载（互不等待，互不拖累） ----
+  await Promise.allSettled([initCamera(), initModelWithRetry()]);
+
+  bar.style.width = '100%';
+  tip.textContent = '初始化完成';
+
+  if (S.camOn && S.mpLoaded) {
+    toast('🎉 手势识别就绪，伸出手试试！');
+  } else if (S.camOn && !S.mpLoaded) {
+    toast('📷 摄像头已开，但手势模型加载失败 → 点击右上角状态徽章查看方案');
+  } else if (!S.camOn && S.mpLoaded) {
+    toast('🖐 模型已就绪，但摄像头未开 → 点击右上角徽章重试');
+  }
+}
+
+// ---- 摄像头初始化（独立任务） ----
+async function initCamera() {
+  if (S.camOn) return;   // 已开启则跳过（防止切回前台重复开）
+  const video = document.getElementById('camVideo');
+  try {
+    videoStream = await Promise.race([
+      navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+        audio: false,
+      }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('摄像头请求超时（10 秒未授权）')), 10000))
+    ]);
+    video.srcObject = videoStream;
+
+    await new Promise(resolve => {
+      const done = () => resolve();
+      video.addEventListener('loadeddata', done, { once: true });
+      video.addEventListener('playing', done, { once: true });
+      video.play().catch(() => resolve());
+      setTimeout(resolve, 3000);
+    });
+
+    S.videoReady = true;
+    S.camOn = true;
+    cameraStarted = true;
+    S.camError = null;
+    S.camBlocked = false;
+
+    document.getElementById('camStatusDot').classList.add('ok');
+    document.getElementById('camStatusText').textContent = '识别中 · 点此切换画面';
+    document.getElementById('camBox').classList.add('show');
+    document.querySelector('.toggle-btn[data-t="camBox"]').classList.add('on');
+  } catch (err) {
+    let reason = '摄像头不可用';
+    let detail = '';
+    const m = (err && err.name) || '';
+    if (m === 'NotAllowedError') {
+      reason = '摄像头权限被拒绝';
+      detail = '浏览器记住了你的选择（点过"拒绝"或关闭了权限弹窗）。<br>解决方法：<b>① 点击地址栏左侧 🔒/⚠️ 图标 → 摄像头 → 允许</b>　② 然后 <b>点击下方按钮刷新页面</b>';
+      S.camBlocked = true;  // 标记为权限被永久拒绝
+    } else if (m === 'NotFoundError') {
+      reason = '未找到摄像头设备';
+      detail = '请检查摄像头是否连接；如果是外接 USB 摄像头，试试拔插一下';
+    } else if (m === 'NotReadableError') {
+      reason = '摄像头被其他程序占用';
+      detail = '请关闭使用摄像头的软件（微信、钉钉、Zoom、OBS、Teams 等）后刷新';
+    } else if (m === 'SecurityError' || !window.isSecureContext) {
+      reason = '非安全上下文，摄像头被禁用';
+      detail = '请用 Chrome/Edge 打开，或访问 http://localhost:8800';
+    } else {
+      reason = '摄像头启动失败';
+      detail = (err && err.message) || String(err);
+    }
+
+    console.warn('摄像头失败:', err);
+    S.useMouse = true;
+    S.camOn = false;
+    S.camError = reason + (detail ? '：' + detail.replace(/<[^>]+>/g, ' ') : '');
+    document.getElementById('camStatusDot').classList.add('warn');
+    document.getElementById('camStatusText').textContent = (S.camBlocked ? '权限被拒·点击看方案' : '鼠标模式·点击重试');
+    document.getElementById('camStatusText').title = detail.replace(/<[^>]+>/g, ' ');
+
+    // 权限被永久拒绝时弹出引导覆盖层（含刷新按钮）
+    if (S.camBlocked) {
+      showCamPermHint(detail);
+    } else {
+      toast('💻 ' + reason + ' → ' + detail.replace(/<[^>]+>/g, ''));
+    }
+  }
+}
+
+// ---- 摄像头权限被拒引导覆盖层 ----
+function showCamPermHint(detail) {
+  const el = document.getElementById('camPermHint');
+  if (!el) return;
+  el.style.display = 'flex';
+  document.getElementById('camPermDetail').innerHTML = detail;
+}
+function hideCamPermHint() {
+  const el = document.getElementById('camPermHint');
+  if (el) el.style.display = 'none';
+}
+
+// ---- 模型初始化（自动重试 + 失败降级 lite 模型，根治偶发 WASM abort） ----
+async function initModelWithRetry(maxRetries = 3) {
+  if (S.mpLoaded) return;   // 已加载则跳过
+  const isFile = location.protocol === 'file:';
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      if (typeof Hands === 'undefined') throw new Error('vendor/hands.js 未加载');
+
+      // 前 2 次用 full 模型（更准）；失败后降级 lite 模型（更快更稳）
+      const useLite = attempt >= 2;
+      hands = new Hands({
+        locateFile: f => 'vendor/' + f,
+      });
+      hands.setOptions({
+        maxNumHands: 2,
+        modelComplexity: useLite ? 0 : 1,   // 0 = lite, 1 = full
+        minDetectionConfidence: 0.35,
+        minTrackingConfidence: 0.35,
+      });
+      hands.onResults(onResults);
+
+      await Promise.race([
+        hands.initialize(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('模型加载超时')), 30000))
+      ]);
+
+      S.mpLoaded = true;
+      S.mpError = null;
+      S.usingLite = useLite;
+      console.log('手势模型加载成功' + (useLite ? '（lite 降级）' : '') + ' (第 ' + (attempt + 1) + ' 次尝试)');
+      return;
+    } catch (err) {
+      console.warn('模型加载失败 (尝试 ' + (attempt + 1) + '/' + (maxRetries + 1) + '):', err.message || err);
+      hands = null;
+      if (isFile) break;                      // file:// 下重试无意义（fetch 必败）
+      if (attempt < maxRetries) {
+        await new Promise(r => setTimeout(r, 900));  // 稍候重试，间隔错开避免竞态
+      }
+    }
+  }
+
+  // 全部失败
+  S.mpLoaded = false;
+  S.mpError = isFile
+    ? 'file:// 协议禁止 fetch 本地文件，手势模型无法加载'
+    : '手势模型加载失败（已重试 ' + (maxRetries + 1) + ' 次）';
+
+  if (S.camOn) {
+    // 摄像头已开但模型失败：状态徽章变为可点击的"解决方案"入口
+    const badge = document.getElementById('camStatusText');
+    badge.textContent = isFile ? '手势不可用 · 点击看方案' : '模型失败 · 点击重试';
+    document.getElementById('camStatusDot').classList.remove('ok');
+    document.getElementById('camStatusDot').classList.add('warn');
+  }
+}
+
+// ---- 每帧驱动旧版 Hands 推理（手动循环，替代已废弃的 Camera 类） ----
+function onVideoFrame() {
+  // 模型必须加载完成才推理，否则 send 会抛异常
+  if (!handsProcessing && hands && S.mpLoaded && S.videoReady) {
+    const video = document.getElementById('camVideo');
+    if (video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+      lastVideoTime = video.currentTime;
+      handsProcessing = true;
+      hands.send({ image: video })
+        .catch(err => {
+          // 推理异常（如 WASM 崩溃）：静默恢复，避免刷屏
+          console.warn('send 异常:', err.message || err);
+        })
+        .finally(() => { handsProcessing = false; });
+    }
+  }
+  requestAnimationFrame(onVideoFrame);
+}
+requestAnimationFrame(onVideoFrame);
+
+function hideLoader() {
+  const l = document.getElementById('loader');
+  l.classList.add('hidden');
+}
+
+// 点击状态徽章 → 弹出设备诊断面板（任何情况都有明确反馈）
+function showCamDiag() {
+  const diag = document.getElementById('camDiag');
+  const aiEl = document.getElementById('diagAI');
+  const camEl = document.getElementById('diagCam');
+  const hintEl = document.getElementById('diagHint');
+  const btnEl = document.getElementById('diagBtns');
+  diag.style.display = 'flex';
+
+  // AI 状态
+  let aiHtml, aiColor;
+  if (S.mpLoaded) {
+    aiHtml = '🧠 AI 手势模型：<b style="color:#51f0a8">已加载' + (S.usingLite ? '（lite 模式）' : '（full 模式）') + '</b>';
+    aiColor = '#51f0a8';
+  } else if (S.mpError) {
+    aiHtml = '🧠 AI 手势模型：<b style="color:#ff6b6b">加载失败</b><br><span style="color:rgba(255,255,255,0.6);font-size:12px">' + S.mpError.replace(/</g, '&lt;') + '</span>';
+    aiColor = '#ff6b6b';
+  } else {
+    aiHtml = '🧠 AI 手势模型：<b style="color:#ffd93d">加载中…</b>';
+    aiColor = '#ffd93d';
+  }
+  aiEl.innerHTML = aiHtml;
+  aiEl.style.borderLeft = '3px solid ' + aiColor;
+
+  // 摄像头状态
+  let camHtml, camColor, hintHtml = '', buttons = [];
+  if (S.camOn) {
+    camHtml = '📷 摄像头：<b style="color:#51f0a8">已开启</b>（检测到 ' + S.handsDetected + ' 只手）';
+    camColor = '#51f0a8';
+    buttons.push({ text: '👁 切换预览窗口', fn: () => {
+      const box = document.getElementById('camBox');
+      box.classList.toggle('show');
+      document.querySelector('.toggle-btn[data-t="camBox"]').classList.toggle('on', box.classList.contains('show'));
+      diag.style.display = 'none';
+    }});
+  } else if (S.camBlocked) {
+    camHtml = '📷 摄像头：<b style="color:#ff6b6b">权限被拒绝</b>';
+    camColor = '#ff6b6b';
+    hintHtml = '浏览器记住了你点过"拒绝"。<br><b>解锁：</b>① 点击地址栏左侧 🔒/⚠️ 图标 → 摄像头 → 允许　② 刷新页面重新弹出权限请求';
+    buttons.push({ text: '🔄 我已允许，刷新', fn: () => location.reload() });
+  } else if (S.camError) {
+    camHtml = '📷 摄像头：<b style="color:#ff6b6b">未开启</b><br><span style="color:rgba(255,255,255,0.6);font-size:12px">' + S.camError + '</span>';
+    camColor = '#ff6b6b';
+    buttons.push({ text: '🔄 重试摄像头', fn: () => { diag.style.display = 'none'; startCamera(); } });
+  } else {
+    camHtml = '📷 摄像头：<b style="color:#ffd93d">正在请求…</b>';
+    camColor = '#ffd93d';
+  }
+  camEl.innerHTML = camHtml;
+  camEl.style.borderLeft = '3px solid ' + camColor;
+
+  // 提示 + 按钮
+  hintEl.style.display = hintHtml ? 'block' : 'none';
+  hintEl.innerHTML = hintHtml;
+  btnEl.innerHTML = '';
+  if (buttons.length === 0 && !S.camOn) {
+    buttons.push({ text: '🔄 重试', fn: () => { diag.style.display = 'none'; startCamera(); } });
+  }
+  buttons.push({ text: '✕ 关闭', fn: () => { diag.style.display = 'none'; } });
+  for (const b of buttons) {
+    const btn = document.createElement('button');
+    btn.textContent = b.text;
+    btn.style.cssText = 'flex:1;padding:10px;border-radius:8px;cursor:pointer;font-size:13px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);color:#fff;';
+    btn.onclick = b.fn;
+    btnEl.appendChild(btn);
+  }
+}
+
+document.getElementById('camBadge').addEventListener('click', showCamDiag);
+
+// ===================== 启动 =====================
+resetCount(5000);   // 默认 5000 粒子（疏密适中，避免过饱和）
+rebuildTargets();
+hideLoader();   // 立即隐藏 loader，粒子场景先呈现
+
+// file:// 检测：浏览器禁止 fetch 本地文件，必须用 http://localhost
+if (location.protocol === 'file:') {
+  const hint = document.getElementById('fileProtocolHint');
+  hint.style.display = 'flex';
+  // 探测本地服务器是否已运行（img 跨源探测，无需 CORS）
+  const probe = new Image();
+  probe.onload = () => {
+    const btn = document.getElementById('jumpBtn');
+    btn.textContent = '🚀 跳转到已运行的本地服务器';
+    btn.onclick = () => { location.href = 'http://localhost:8800/index.html'; };
+    document.getElementById('probeMsg').innerHTML = '<span style="color:#51f0a8">✅ 检测到本地服务器正在运行（localhost:8800），点击右侧按钮即可使用手势！</span>';
+  };
+  probe.onerror = () => {
+    document.getElementById('probeMsg').innerHTML = '<span style="color:#ffd93d">⚠ 未检测到运行中的服务器 → 请先双击【启动服务器.bat】</span>';
+  };
+  probe.src = 'http://localhost:8800/favicon.ico?_=' + Date.now();
+}
+
+function tryAutoStartServer() {
+  // 浏览器无法直接启动进程，只能尝试跳转（前提是服务器已启动）
+  window.open('http://localhost:8800/index.html', '_blank');
+  setTimeout(() => {
+    toast('若浏览器显示无法连接，请按引导手动启动服务器');
+  }, 500);
+}
+
+// URL hash 强制模式（调试 / 演示用）：#heart #galaxy #dna #vortex #sphere #storm
+const hashMode = (location.hash || '').replace('#', '').toLowerCase();
+if (MODE_META[hashMode]) {
+  S.mode = hashMode;
+  S.modeLocked = true;
+  rebuildTargets();
+}
+
+startCamera();  // 异步初始化摄像头（不影响主循环）
+</script>
+</body>
+</html>

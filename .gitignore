@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+*.zip
+*.rar
+*.7z
+*.exe
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.flv
+*.webm

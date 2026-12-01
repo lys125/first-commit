@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08060c">
+  <title>指尖花开 · Gesture Bloom</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext x='1' y='25' font-size='24' fill='%23f3aacb'%3E%E2%9C%B3%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <video id="camera-feed" autoplay muted playsinline aria-label="镜像摄像头画面"></video>
+  <div class="veil"></div>
+  <main id="scene" aria-label="随手掌张合的立体粒子花"></main>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-line"><span class="brand-mark">✳</span><h1>指尖花开</h1><span class="edition">01 / BLOOM</span></div>
+      <p>G E S T U R E &nbsp; B L O O M</p>
+      <div class="telemetry"><span id="hand-status"><i></i> 演示中</span><span id="fps">— FPS</span><span>粒子 80,000</span></div>
+    </div>
+    <nav aria-label="体验模式">
+      <button id="demo-btn" class="quiet active" aria-pressed="true">自动演示</button>
+      <button id="camera-btn" class="camera-btn"><span class="camera-icon">◉</span> 开启摄像头</button>
+    </nav>
+  </header>
+  <div id="notice" role="status" aria-live="polite">正在唤醒粒子花…</div>
+  <section class="meter panel" aria-label="花朵开合控制">
+    <div class="meter-title"><label for="bloom-slider">手掌张开度 <span>OPENNESS</span></label><output id="openness">0.00</output></div>
+    <input id="bloom-slider" type="range" min="0" max="1" value="0" step="0.001" aria-label="手动调节花朵张开度">
+    <div class="meter-foot"><span id="bloom-state">含苞 · 聚拢</span><span>舒展 <b id="spread">0%</b></span></div>
+  </section>
+  <div class="instructions"><span class="hint-line"></span><p id="hint">让花先开一会儿</p><small id="subhint">开启摄像头，用一只手控制花开</small></div>
+  <aside class="tools panel" aria-label="画面设置">
+    <div class="palette" aria-label="粒子配色">
+      <button class="swatch rose selected" data-palette="rose" aria-label="玫瑰粉金" aria-pressed="true"></button>
+      <button class="swatch violet" data-palette="violet" aria-label="紫色星云" aria-pressed="false"></button>
+      <button class="swatch gold" data-palette="gold" aria-label="金色微光" aria-pressed="false"></button>
+    </div>
+    <span class="divider"></span>
+    <button id="background-btn" class="icon-btn" title="显示或隐藏摄像头背景" aria-label="显示或隐藏摄像头背景" aria-pressed="true">◐</button>
+    <button id="fullscreen-btn" class="icon-btn" title="全屏" aria-label="切换全屏">⛶</button>
+  </aside>
+  <div class="corner-note">MOVE SLOWLY. LET IT BLOOM.</div>
+  <script>window.addEventListener('error', function(e) { if (e.target.tagName === 'SCRIPT' || e.message) { var n = document.getElementById('notice'); n.textContent = '页面加载遇到问题，请使用“启动预览.cmd”重新打开。'; n.classList.add('error'); } }, true);</script>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

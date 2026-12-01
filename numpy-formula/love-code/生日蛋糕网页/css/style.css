@@ -1,0 +1,530 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* 主题色（JS 会按蛋糕换成粉紫 / 奶酪金） */
+:root{
+  --w1:255,188,120;   /* 暖光主色 */
+  --w2:255,140,60;    /* 暖光次色 */
+  --v1:70,28,6;       /* 暗角里层 */
+  --v2:40,12,0;       /* 暗角外层 */
+  --g1:255,150,60;    /* 字幕光晕 */
+  --va1:.20;          /* 暗角内层浓度 */
+  --va2:.42;          /* 暗角外层浓度 */
+  --wa1:.170;         /* 暖光层主光浓度 */
+  --wa2:.060;         /* 暖光层边缘浓度 */
+  --wa3:.160;         /* 暖光层地光浓度 */
+}
+html,body{height:100%;margin:0;padding:0}
+body{
+  background:#05070c;
+  color:#fff;
+  overflow:hidden;
+  font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+  user-select:none;
+  -webkit-font-smoothing:antialiased;
+}
+
+#webgl{
+  position:fixed;inset:0;width:100%;height:100%;
+  display:block;z-index:1;
+  opacity:0;transition:opacity 1.2s ease;
+}
+body.ready #webgl{opacity:1}
+
+.fx-layer{position:fixed;inset:0;z-index:2;pointer-events:none}
+
+/* ---------- 暖色调 ---------- */
+#warmLayer{
+  opacity:0;
+  transition:opacity 3.6s cubic-bezier(.3,.1,.2,1);
+  mix-blend-mode:screen;
+  background:
+    radial-gradient(72% 52% at 50% 58%, rgba(var(--w1),var(--wa1)), rgba(var(--w1),var(--wa2)) 48%, rgba(var(--w1),0) 78%),
+    radial-gradient(95% 55% at 50% 104%, rgba(var(--w2),var(--wa3)), rgba(var(--w2),0) 74%);
+}
+body.warm #warmLayer{opacity:1}
+
+#vignette{
+  background:radial-gradient(135% 125% at 50% 47%, rgba(0,0,0,0) 42%, rgba(0,0,0,var(--va1)) 76%, rgba(0,0,0,var(--va2)) 100%);
+  transition:opacity 3s ease,background 3s ease;
+  opacity:1;
+}
+body.warm #vignette{
+  background:radial-gradient(135% 125% at 50% 48%, rgba(0,0,0,0) 40%, rgba(var(--v1),.20) 74%, rgba(var(--v2),.46) 100%);
+}
+
+#dim{
+  background:#03050a;
+  opacity:0;
+  transition:opacity 1.1s ease;
+}
+#dim.on{opacity:.46}
+
+/* ---------- 粒子层 ---------- */
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:4;pointer-events:none;opacity:0;transition:opacity .8s ease}
+body.ready #fx{opacity:1}
+
+/* ---------- 信 ---------- */
+#letterWrap{
+  position:fixed;inset:0;z-index:5;
+  display:flex;align-items:center;justify-content:center;
+  perspective:1500px;perspective-origin:50% 45%;
+  pointer-events:none;
+  transition:opacity .7s ease;
+}
+#letterWrap.gone{opacity:0}
+
+/* 读信时把身后的蛋糕完全遮住，只留这封信 */
+.letterVeil{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(46% 42% at 50% 44%, rgba(255,236,214,.045), rgba(255,236,214,0) 76%),
+    radial-gradient(72% 62% at 50% 46%, rgba(9,8,14,.955) 0%, rgba(8,7,12,.975) 58%, rgba(5,4,9,.992) 100%);
+  opacity:0;
+  transition:opacity 1.1s ease;
+}
+#letterWrap.veil .letterVeil{opacity:1}
+
+.letterShadow{
+  position:absolute;left:50%;top:50%;z-index:1;
+  width:min(660px,94vw);height:min(600px,80vh);
+  transform:translate(-50%,-46%);
+  background:radial-gradient(50% 50% at 50% 50%, rgba(0,0,0,.55), rgba(0,0,0,0) 72%);
+  filter:blur(20px);
+  opacity:.9;
+  transition:opacity 1s ease;
+}
+#letterWrap.gone .letterShadow{opacity:0}
+
+.letter{
+  position:relative;z-index:2;
+  transform-style:preserve-3d;
+  transform:perspective(1500px) rotateX(-86deg) scale(.94);
+  opacity:0;
+  transition:transform 1.35s cubic-bezier(.16,.9,.22,1), opacity .55s ease;
+  will-change:transform;
+}
+.letter.open{
+  transform:perspective(1500px) rotateX(0deg) scale(1);
+  opacity:1;
+}
+.letter.closing{
+  transform-origin:0% 50%;
+  transform:perspective(1500px) translate3d(-12%,0,0) rotateY(-96deg) rotateZ(-2deg) scale(.96);
+  opacity:0;
+  transition:transform 1.05s cubic-bezier(.55,.03,.72,.24), opacity .5s ease .58s;
+}
+
+/* 水彩纸 */
+.paper{
+  position:relative;
+  width:min(600px,88vw);
+  max-height:76vh;
+  padding:clamp(34px,4.6vh,50px) clamp(28px,4.2vw,52px) clamp(70px,8.6vh,92px);
+  background:
+    radial-gradient(62% 48% at 84% 12%, rgba(188,208,216,.55), rgba(188,208,216,0) 72%),
+    radial-gradient(58% 44% at 6% 94%, rgba(178,198,166,.52), rgba(178,198,166,0) 74%),
+    radial-gradient(130% 110% at 42% 26%, #fdfcf5 0%, #f7f5ea 44%, #eceee0 78%, #e4e8d8 100%);
+  backdrop-filter:blur(16px) saturate(1.06);
+  -webkit-backdrop-filter:blur(16px) saturate(1.06);
+  border-radius:2px 4px 3px 3px;
+  box-shadow:
+    0 46px 96px -24px rgba(0,0,0,.82),
+    0 8px 22px rgba(0,0,0,.34),
+    0 0 0 1px rgba(120,124,102,.16),
+    inset 0 0 44px rgba(160,166,140,.14),
+    inset 0 1px 0 rgba(255,255,255,.85);
+  overflow:visible;
+  display:flex;flex-direction:column;
+  transform:rotate(-.4deg);
+}
+.paper::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(112deg, rgba(255,255,255,.42) 0%, rgba(255,255,255,0) 34%);
+  opacity:.55;border-radius:inherit;
+}
+.grain{
+  position:absolute;inset:0;pointer-events:none;opacity:.11;mix-blend-mode:multiply;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  border-radius:inherit;
+}
+/* 四角轻微水渍 */
+.wash{
+  position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:
+    radial-gradient(26% 22% at 96% 4%, rgba(150,170,140,.22), rgba(150,170,140,0) 70%),
+    radial-gradient(30% 26% at 2% 98%, rgba(140,165,150,.24), rgba(140,165,150,0) 72%),
+    radial-gradient(22% 18% at 4% 2%, rgba(170,185,200,.18), rgba(170,185,200,0) 70%);
+  filter:blur(1px);
+}
+
+/* 和纸胶带 */
+.washi{
+  position:absolute;top:-14px;left:clamp(52px,14vw,92px);
+  width:104px;height:27px;
+  transform:rotate(-2.6deg);
+  background:linear-gradient(178deg, rgba(236,231,209,.92), rgba(223,217,191,.86));
+  box-shadow:0 3px 9px rgba(80,70,45,.14);
+  clip-path:polygon(1% 8%,99% 0,100% 92%,0 100%);
+  opacity:.92;
+}
+.washi::before{
+  content:"";position:absolute;inset:0;
+  background-image:repeating-linear-gradient(48deg, rgba(150,140,105,.16) 0 3px, rgba(255,255,255,0) 3px 8px);
+}
+
+/* 页码 */
+.pgno{
+  position:absolute;top:clamp(12px,1.8vh,20px);left:clamp(18px,3vw,28px);
+  font-family:Georgia,"Times New Roman",serif;
+  font-size:14px;letter-spacing:.18em;
+  color:#8d9a88;opacity:.9;
+}
+
+/* 花 */
+
+.deco{
+  position:absolute;pointer-events:none;overflow:visible;
+  z-index:0;
+}
+.deco-tr{
+  top:-18px;right:-16px;
+  width:clamp(172px,27vw,220px);height:auto;
+}
+.deco-bl{
+  left:-40px;bottom:-20px;
+  width:clamp(100px,15vw,140px);height:auto;
+}
+
+.hello{
+  position:absolute;left:clamp(16px,3.2vw,30px);bottom:clamp(10px,1.8vh,20px);
+  font-family:"Segoe Script","Brush Script MT","Lucida Handwriting","STKaiti","KaiTi",cursive;
+  font-size:clamp(30px,4.2vw,42px);
+  line-height:1;color:#22231f;
+  transform:rotate(-4.5deg);
+  opacity:.88;
+  text-shadow:0 1px 0 rgba(255,255,255,.45);
+  z-index:2;
+}
+
+.foot{
+  position:absolute;left:0;right:0;bottom:clamp(6px,1vh,10px);
+  text-align:center;
+  font-size:7.5px;letter-spacing:.34em;
+  color:rgba(126,134,116,.62);
+  z-index:1;
+}
+
+.to{
+  position:relative;z-index:1;
+  font-family:"Kaiti SC","STKaiti","KaiTi","楷体","Songti SC",serif;
+  font-size:clamp(17px,2vw,21px);
+  color:#2f3a5e;
+  letter-spacing:.1em;
+  margin:0 0 clamp(14px,2.4vh,26px);
+  padding-left:2px;
+  opacity:0;transform:translateY(6px);
+  transition:opacity .9s ease,transform .9s ease;
+  text-shadow:0 0 1px rgba(47,58,94,.28);
+}
+.to.show{opacity:1;transform:none}
+
+.lines{
+  position:relative;z-index:1;
+  font-family:"Kaiti SC","STKaiti","KaiTi","楷体","Songti SC",serif;
+  font-size:clamp(16px,1.95vw,20.5px);
+  line-height:2.1;
+  color:#33406a;
+  letter-spacing:.055em;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:none;
+  flex:1;
+  padding-right:2px;
+  text-shadow:0 0 .7px rgba(51,64,106,.3);
+}
+.lines::-webkit-scrollbar{display:none}
+.lines p{
+  margin:0 0 .5em;
+  opacity:0;
+  transform:translateY(7px);
+  transition:opacity .45s ease,transform .5s cubic-bezier(.2,.85,.25,1);
+  white-space:pre-wrap;
+  min-height:1em;
+}
+.lines p.show{opacity:1;transform:none}
+
+/* 打字机光标 */
+.caret{
+  display:inline-block;
+  width:1.5px;height:1.02em;
+  margin-left:3px;
+  vertical-align:-.16em;
+  background:linear-gradient(180deg,#4a5a8a,#242f52);
+  border-radius:1px;
+  opacity:.85;
+  animation:caretBlink 1.05s steps(1,end) infinite;
+}
+.lines p.done .caret{display:none}
+@keyframes caretBlink{0%,48%{opacity:.85}49%,100%{opacity:0}}
+
+.sig{
+  position:relative;z-index:1;
+  font-family:"Kaiti SC","STKaiti","KaiTi","楷体",serif;
+  font-size:clamp(15px,1.8vw,18.5px);
+  color:#3b4870;
+  letter-spacing:.09em;
+  text-align:right;
+  margin-top:clamp(14px,2.2vh,26px);
+  padding-right:clamp(30px,5vw,44px);
+  opacity:0;transform:translateY(10px);
+  transition:opacity 1s ease,transform 1s ease;
+  text-shadow:0 0 .7px rgba(59,72,112,.3);
+}
+.sig.show{opacity:1;transform:none}
+
+.seal{
+  position:absolute;right:clamp(16px,3vw,28px);bottom:clamp(38px,6vh,54px);
+  width:34px;height:34px;border-radius:50%;
+  display:grid;place-items:center;
+  font-size:14px;color:#b3563f;
+  border:1.5px solid rgba(179,86,63,.5);
+  background:radial-gradient(circle at 35% 30%, rgba(216,120,96,.24), rgba(179,86,63,.10));
+  opacity:0;transform:scale(.6) rotate(-18deg);
+  transition:opacity .8s ease,transform .9s cubic-bezier(.2,1.6,.4,1);
+  z-index:2;
+}
+.seal.show{opacity:1;transform:scale(1) rotate(-8deg)}
+
+/* ---------- 提示 / 麦克风 ---------- */
+#hint{
+  position:fixed;left:50%;bottom:9vh;transform:translateX(-50%) translateY(10px);
+  z-index:6;pointer-events:none;
+  padding:8px 18px;border-radius:999px;
+  background:rgba(8,10,16,.34);
+  backdrop-filter:blur(9px);
+  -webkit-backdrop-filter:blur(9px);
+  box-shadow:0 6px 22px rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.06);
+  font-size:clamp(12px,1.3vw,14px);
+  letter-spacing:.32em;text-indent:.32em;
+  color:rgba(255,232,212,.82);
+  text-shadow:0 1px 4px rgba(0,0,0,.85);
+  opacity:0;transition:opacity 1.1s ease,transform 1.1s ease;
+  white-space:nowrap;
+}
+#hint.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+#spinHint{
+  position:fixed;right:22px;bottom:22px;z-index:6;pointer-events:none;
+  font-size:11px;letter-spacing:.2em;
+  color:rgba(214,224,252,.62);
+  text-shadow:0 2px 14px rgba(0,0,0,.75);
+  opacity:0;transform:translateY(8px);
+  transition:opacity .9s ease,transform .9s ease;
+  white-space:nowrap;
+}
+#spinHint.show{opacity:1;transform:none}
+body.warm #spinHint{color:rgba(255,226,200,.5)}
+#webgl.grabbable{cursor:grab}
+#webgl.grabbing{cursor:grabbing}
+
+#micMeter{
+  position:fixed;left:50%;bottom:5.5vh;transform:translateX(-50%);
+  z-index:6;pointer-events:none;width:120px;height:3px;border-radius:3px;
+  background:rgba(255,255,255,.12);overflow:hidden;
+  opacity:0;transition:opacity .7s ease;
+}
+#micMeter.show{opacity:1}
+#micMeter i{
+  display:block;height:100%;width:0%;
+  background:linear-gradient(90deg,#ffb15e,#ff7a3d);
+  border-radius:3px;transition:width .08s linear;
+}
+
+/* ---------- 结尾字幕 ---------- */
+#finale{
+  position:fixed;left:0;right:0;top:clamp(44px,8.4vh,90px);z-index:6;
+  text-align:center;pointer-events:none;
+  opacity:0;transform:translateY(-12px);
+  transition:opacity 2.2s ease,transform 2.2s ease;
+}
+#finale.show{opacity:1;transform:none}
+/* 竖屏也放在上方天空区：避开蛋糕本体，不要压到奶油球上 */
+@media (orientation:portrait){
+  #finale{
+    top:calc(env(safe-area-inset-top, 0px) + clamp(58px, 9vh, 108px));
+    padding:0 20px;
+    background:none;
+  }
+  .f-title{font-size:clamp(22px,6.2vw,32px)}
+  .f-sub{font-size:clamp(11px,3.05vw,13px);margin-top:11px}
+}
+.f-title{
+  font-family:"Songti SC","STKaiti","KaiTi",serif;
+  font-size:clamp(20px,2.6vw,30px);
+  letter-spacing:.42em;text-indent:.42em;
+  color:#ffe6c9;
+  text-shadow:0 0 34px rgba(var(--g1),.55),0 2px 20px rgba(0,0,0,.6);
+}
+.f-sub{
+  margin-top:14px;
+  font-size:clamp(11px,1.25vw,13px);
+  letter-spacing:.3em;text-indent:.3em;
+  color:rgba(255,214,180,.66);
+}
+
+/* ---------- UI ---------- */
+#ui{
+  position:fixed;right:18px;top:18px;z-index:8;
+  display:flex;gap:10px;
+  opacity:0;transition:opacity .8s ease .6s;
+}
+body.ready #ui{opacity:1}
+#ui button{
+  width:38px;height:38px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.06);
+  backdrop-filter:blur(10px);
+  color:rgba(255,235,220,.85);
+  font-size:16px;line-height:1;cursor:pointer;
+  transition:transform .25s ease,background .25s ease,border-color .25s;
+}
+#ui button:hover{transform:translateY(-2px);background:rgba(255,255,255,.12)}
+#ui button.on{border-color:rgba(255,180,110,.6);color:#ffd7a8;background:rgba(255,170,90,.14)}
+
+#skipBtn{
+  position:fixed;left:20px;bottom:20px;z-index:8;
+  padding:7px 14px;border-radius:999px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.12);
+  background:rgba(255,255,255,.05);
+  backdrop-filter:blur(8px);
+  color:rgba(255,235,220,.62);
+  font-size:12px;letter-spacing:.12em;
+  opacity:0;transition:opacity .5s ease,color .3s;
+}
+#skipBtn.show{opacity:1}
+#skipBtn:hover{color:#ffd7a8}
+
+/* ---------- 自定义面板 ---------- */
+#editor{
+  position:fixed;inset:0;z-index:20;
+  display:none;align-items:center;justify-content:center;
+  background:rgba(4,6,10,.62);backdrop-filter:blur(14px);
+}
+#editor.show{display:flex}
+.ed-card{
+  width:min(520px,92vw);max-height:88vh;overflow-y:auto;
+  padding:26px 26px 20px;border-radius:16px;
+  background:linear-gradient(180deg,#1a1d24,#12141a);
+  border:1px solid rgba(255,255,255,.1);
+  box-shadow:0 40px 90px rgba(0,0,0,.7);
+  color:#e9e4dc;
+  animation:pop .35s cubic-bezier(.2,1.2,.4,1);
+}
+@keyframes pop{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+.ed-card h3{margin:0 0 18px;font-size:15px;font-weight:600;letter-spacing:.14em;color:#ffd7a8}
+.ed-card label{display:block;margin-bottom:14px;font-size:12px;color:#9aa1ad;letter-spacing:.08em}
+.ed-card input,.ed-card textarea{
+  display:block;width:100%;margin-top:7px;padding:10px 12px;
+  border-radius:9px;border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.04);
+  color:#f0ece5;font-size:13px;line-height:1.7;
+  font-family:inherit;outline:none;resize:vertical;
+  transition:border-color .2s,background .2s;
+}
+.ed-card input:focus,.ed-card textarea:focus{border-color:rgba(255,180,110,.55);background:rgba(255,255,255,.07)}
+.ed-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}
+.ed-actions button{
+  padding:9px 16px;border-radius:9px;cursor:pointer;font-size:12.5px;
+  border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#cfc8bd;
+  transition:all .2s;
+}
+.ed-actions button:hover{background:rgba(255,255,255,.1)}
+.ed-actions button.primary{
+  background:linear-gradient(180deg,#ffb15e,#f08a3c);border-color:transparent;color:#2a1508;font-weight:600;
+}
+.ed-actions button.primary:hover{filter:brightness(1.08)}
+
+/* ---------- 换蛋糕 ---------- */
+#cakePicker{
+  position:fixed;inset:0;z-index:22;
+  display:none;align-items:center;justify-content:center;
+  background:rgba(4,6,10,.62);backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+}
+#cakePicker.show{display:flex}
+.ck-card{
+  width:min(560px,92vw);max-height:88vh;overflow-y:auto;
+  padding:24px 24px 18px;border-radius:16px;
+  background:linear-gradient(180deg,#1a1d24,#12141a);
+  border:1px solid rgba(255,255,255,.1);
+  box-shadow:0 40px 90px rgba(0,0,0,.7);
+  color:#e9e4dc;
+  animation:pop .35s cubic-bezier(.2,1.2,.4,1);
+}
+.ck-card h3{margin:0 0 16px;font-size:15px;font-weight:600;letter-spacing:.14em;color:#ffd7a8}
+.ck-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ck-item{
+  position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;
+  padding:10px 8px 12px;border-radius:12px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.1);
+  background:rgba(255,255,255,.035);
+  color:#cfc8bd;font-family:inherit;
+  transition:transform .2s ease,border-color .2s,background .2s;
+}
+.ck-item:hover{transform:translateY(-2px);background:rgba(255,255,255,.08)}
+.ck-item.on{border-color:rgba(255,180,110,.65);background:rgba(255,170,90,.12)}
+.ck-item.on::after{
+  content:"✓";position:absolute;top:6px;right:8px;
+  width:16px;height:16px;border-radius:50%;
+  display:grid;place-items:center;
+  background:linear-gradient(180deg,#ffb15e,#f08a3c);color:#2a1508;
+  font-size:10px;font-weight:700;
+}
+.ck-item img{
+  width:86px;height:86px;object-fit:contain;
+  filter:drop-shadow(0 6px 14px rgba(0,0,0,.45));
+}
+.ck-item span{font-size:12.5px;letter-spacing:.06em;color:#f0ece5}
+.ck-item em{font-style:normal;font-size:10px;letter-spacing:.1em;color:#7d838f}
+.ck-tip{margin-top:14px;font-size:11px;letter-spacing:.06em;color:#7d838f;line-height:1.7}
+.ck-actions{display:flex;justify-content:flex-end;margin-top:10px}
+.ck-actions button{
+  padding:9px 18px;border-radius:9px;cursor:pointer;font-size:12.5px;
+  border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#cfc8bd;
+  transition:all .2s;font-family:inherit;
+}
+.ck-actions button:hover{background:rgba(255,255,255,.1)}
+.ck-actions button.primary{
+  background:linear-gradient(180deg,#ffb15e,#f08a3c);border-color:transparent;color:#2a1508;font-weight:600;
+}
+
+#cakeToast{
+  position:fixed;left:50%;top:calc(50% - 26vh);transform:translate(-50%,6px);
+  z-index:9;pointer-events:none;
+  padding:8px 16px;border-radius:999px;
+  background:rgba(8,10,16,.55);backdrop-filter:blur(10px);
+  font-size:12px;letter-spacing:.16em;color:rgba(255,232,212,.85);
+  opacity:0;transition:opacity .35s ease,transform .35s ease;
+}
+#cakeToast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- 加载 ---------- */
+#loading{
+  position:fixed;inset:0;z-index:100;
+  display:grid;place-items:center;
+  background:#05070c;
+  transition:opacity .9s ease,visibility .9s;
+}
+#loading.hide{opacity:0;visibility:hidden}
+.ld-inner{text-align:center}
+.ld-cake{font-size:34px;filter:drop-shadow(0 0 22px rgba(255,160,80,.55));animation:float 2.4s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.ld-bar{width:150px;height:2px;margin:22px auto 12px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden}
+.ld-bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#ff9a4d,#ffd7a8);transition:width .4s ease}
+.ld-text{font-size:11px;letter-spacing:.3em;color:rgba(255,220,190,.45)}
+
+@media (max-width:640px){
+  #hint{letter-spacing:.2em;font-size:11.5px}
+  .f-title{letter-spacing:.3em}
+  #skipBtn{left:14px;bottom:14px}
+  #ui{right:14px;top:14px}
+}

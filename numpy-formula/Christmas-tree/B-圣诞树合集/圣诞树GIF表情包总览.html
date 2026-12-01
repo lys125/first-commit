@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>圣诞树合集 · 动效表情包总览</title>
+<style>
+  :root{
+    --bg:#08120f;
+    --bg2:#0d1b17;
+    --card:#122320;
+    --line:rgba(255,255,255,.12);
+    --gold:#e8c67a;
+    --red:#d94f4f;
+    --green:#5fbf8f;
+    --text:#e9f2ee;
+    --muted:#93a8a1;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;padding:0 0 56px;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(95,191,143,.18), transparent 60%),
+      radial-gradient(900px 500px at 90% 0%, rgba(217,79,79,.16), transparent 55%),
+      linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%);
+    color:var(--text);
+    font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB",system-ui,sans-serif;
+    min-height:100vh;
+  }
+  header{max-width:1180px;margin:0 auto;padding:56px 28px 8px;}
+  .kicker{letter-spacing:.3em;font-size:12px;color:var(--green);text-transform:uppercase;}
+  h1{margin:14px 0 10px;font-size:34px;line-height:1.25;font-weight:800;}
+  h1 span{color:var(--gold);}
+  .lead{color:var(--muted);font-size:14px;line-height:1.9;max-width:760px;}
+  .note{
+    margin:22px auto 0;max-width:1124px;
+    border:1px solid var(--line);border-radius:14px;
+    background:rgba(255,255,255,.03);
+    padding:16px 22px;font-size:13px;color:var(--muted);line-height:2;
+  }
+  .note b{color:var(--text);font-weight:600;}
+  .grid{
+    max-width:1180px;margin:28px auto 0;padding:0 28px;
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(248px,1fr));gap:22px;
+  }
+  .card{
+    background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015));
+    border:1px solid var(--line);border-radius:18px;overflow:hidden;
+    transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+  }
+  .card:hover{transform:translateY(-4px);border-color:rgba(232,198,122,.45);box-shadow:0 16px 40px rgba(0,0,0,.45);}
+  .thumb{
+    position:relative;background:#000;display:flex;align-items:center;justify-content:center;
+    height:220px;overflow:hidden;
+  }
+  .thumb img{width:100%;height:100%;object-fit:contain;display:block;}
+  .tag{
+    position:absolute;top:10px;left:10px;font-size:11px;padding:3px 9px;border-radius:999px;
+    background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.18);color:#dfeee8;backdrop-filter:blur(6px);
+  }
+  .tag.real{color:#bff0d7;border-color:rgba(95,191,143,.55);}
+  .tag.fill{color:#f0d8a8;border-color:rgba(232,198,122,.5);}
+  .body{padding:14px 16px 16px;}
+  .body h3{margin:0 0 6px;font-size:16px;font-weight:700;}
+  .body p{margin:0;font-size:12px;color:var(--muted);line-height:1.8;word-break:break-all;}
+  .meta{margin-top:10px;display:flex;gap:10px;align-items:center;font-size:11px;color:#7f948d;}
+  .meta .dot{width:4px;height:4px;border-radius:50%;background:var(--green);}
+  footer{max-width:1180px;margin:40px auto 0;padding:0 28px;color:#6d817a;font-size:12px;line-height:2;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="kicker">Christmas Tree · Sticker Set</div>
+  <h1>圣诞树合集 · 动效<span>表情包</span></h1>
+  <p class="lead">15 个网页版本的效果已逐一录制成可循环播放的 GIF，并按原目录结构放回各自的文件夹（文件名形如“某某-效果.gif”）。原有的 HTML、图片、Word 文档一个都没有动。</p>
+</header>
+
+<div class="note">
+  <b>关于还原度：</b>13 个是可交互/可渲染的页面，GIF 来自浏览器逐帧录制，所见即网页真实动效；
+  其中 <b>红色彩带、CTGoodLines、CTSingle、彩色树、飘雪、旋转、白色、表白版、573</b> 等做了“首尾帧匹配”，循环播放时接头处更顺。
+  <b>蓝色圣诞树、银色圣诞树、好看的 AE 圣诞树</b>这三份原本是调用远程 mp4 的视频页，视频源已失效（tiananfeng.space 域名解析不到），所以用文件夹里现成的“效果.png”补了轻微推镜 + 细雪动效，画面主体与原始视频一致。
+  <b>礼物圣诞树</b>的真实 3D 场景需要点击后加载（本地环境跑不起来），GIF 取的是它最完整、也最好看的开场：摇摆的礼物盒。 <b>爆款圣诞快乐</b>的 3D 树依赖远程音频触发，同样无法在本地复现，GIF 只保留入口菜单页。
+</div>
+
+<div class="grid">
+
+  <div class="card">
+    <div class="thumb"><img src="1_CTline_红色彩带圣诞树/红色彩带圣诞树-效果.gif" alt="红色彩带圣诞树"><span class="tag real">真实动效</span></div>
+    <div class="body">
+      <h3>红色彩带圣诞树</h3>
+      <p>1_CTline_红色彩带圣诞树 / index.html</p>
+      <div class="meta"><span class="dot"></span>309 KB · 循环 10fps</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb"><img src="彩色圣诞树/彩色圣诞树-效果.gif" alt="彩色圣诞树"><span class="tag real">真实动效</span></div>
+    <div class="body">
+      <h3>彩色圣诞树</h3>
+      <p>彩色圣诞树 / 574 / 圣诞快乐.html</p>
+      <div class="meta"><span class="dot"></span>1.2 MB · 竖版 405×540</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb"><img src="蓝色圣诞树573代码/蓝色圣诞树573-效果.gif" alt="蓝色圣诞树573"><span class="tag real">真实动效</span></div>
+    <div class="body">
+      <h3>蓝色圣诞树 573 版</h3>
+      <p>蓝色圣诞树573代码 / 圣诞快乐.html</p>
+      <div class="meta"><span class="dot"></span>1.3 MB · 画树全过程</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb"><img src="圣诞树代码 白色/白色圣诞树-效果.gif" alt="白色圣诞树"><span class="tag real">真实动效</span></div>
+    <div class="body">
+      <h3>白色圣诞树</h3>
+      <p>圣诞树代码 白色 / index.html</p>
+      <div class="meta"><span class="dot"></span>1.5 MB · 3D 旋转</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb"><img src="圣诞树飘雪代码/圣诞树飘雪-效果.gif" alt="圣诞树飘雪"><span class="tag real">真实动效</span></div>
+    <div class="body">
+      <h3>圣诞树飘雪</h3>
+      <p>圣诞树飘雪代码 / index.html</p>
+      <div class="meta"><span class="dot"></span>658 KB · 小雪人队列</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb"><img src="圣诞树旋转代码/圣诞树旋转-效果.gif" alt="圣诞树旋转"><span class="tag real">真实动效</span></div>
+    <div class="body">
+      <h3>圣诞树旋转</h3>
+      <p>圣诞树旋转代码 / index.html</p>
+      <div class="meta"><span class="dot"></span>1.1 MB · 双树左右</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb"><img src="圣诞树代码表白版/圣诞树表白版-效果.gif" alt="圣诞树表白版"><span class="tag real">真实动效</span></div>
+    <div class="body">
+      <h3>圣诞树表白版</h3>
+      <p>圣诞树代码表白版 / 圣诞树表白版.html</p>
+      <div class="meta"><span class="dot"></span>399 KB · 雪球 + 旋转文字</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb"><img src="CTGoodLines 圣诞树/CTGoodLines-效果.gif" alt="CTGoodLines"><span class="tag real">真实动效</span></div>
+    <div class="body">
+      <h3>CTGoodLines 金线树</h3>
+      <p>CTGoodLines 圣诞树 / Christmas.html</p>
+      <div class="meta"><span class="dot"></span>1.4 MB · 一笔画成</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb"><img src="CTSingle 圣诞树绿色摇摆/CTSingle绿色摇摆-效果.gif" alt="CTSingle"><span class="tag real">真实动效</span></div>
+    <div class="body">
+      <h3>CTSingle 绿色摇摆</h3>
+      <p>CTSingle 圣诞树绿色摇摆 / Christmas-CTSingle.html</p>
+      <div class="meta"><span class="dot"></span>267 KB · 最轻便</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb"><img src="礼物圣诞树(红)/礼物圣诞树-开场.gif" alt="礼物圣诞树"><span class="tag fill">入口/开场</span></div>
+    <div class="body">
+      <h3>礼物圣诞树（红）</h3>
+      <p>礼物圣诞树(红) / Christmas.html</p>
+      <div class="meta"><span class="dot"></span>246 KB · 摇摆礼物盒</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb"><img src="爆款 圣诞快乐 中文 带音乐/爆款圣诞快乐-入口.gif" alt="爆款圣诞快乐"><span class="tag fill">入口/开场</span></div>
+    <div class="body">
+      <h3>爆款 圣诞快乐 中文带音乐</h3>
+      <p>爆款 圣诞快乐 中文 带音乐 / index.html</p>
+      <div class="meta"><span class="dot"></span>118 KB · 点字入口页</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb wide"><img src="蓝色圣诞树/蓝色圣诞树-效果.gif" alt="蓝色圣诞树"><span class="tag fill">效果图补帧</span></div>
+    <div class="body">
+      <h3>蓝色圣诞树（AE 视频）</h3>
+      <p>蓝色圣诞树 / 好看的ae圣诞树.html</p>
+      <div class="meta"><span class="dot"></span>1.35 MB · 原 mp4 已失效</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb wide"><img src="银色圣诞树/银色圣诞树-效果.gif" alt="银色圣诞树"><span class="tag fill">效果图补帧</span></div>
+    <div class="body">
+      <h3>银色圣诞树（AE 视频）</h3>
+      <p>银色圣诞树 / index.html</p>
+      <div class="meta"><span class="dot"></span>1.5 MB · 原 mp4 已失效</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb wide"><img src="好看的ae圣诞树-效果.gif" alt="好看的AE圣诞树"><span class="tag fill">效果图补帧</span></div>
+    <div class="body">
+      <h3>好看的 AE 圣诞树（居中）</h3>
+      <p>好看的ae圣诞树 - 居中(1).html</p>
+      <div class="meta"><span class="dot"></span>1.35 MB · 与蓝色版同源视频</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="thumb"><img src="圣诞快乐-效果.gif" alt="圣诞快乐"><span class="tag fill">同款补录</span></div>
+    <div class="body">
+      <h3>圣诞快乐（根目录）</h3>
+      <p>圣诞快乐.html</p>
+      <div class="meta"><span class="dot"></span>1.3 MB · 借用 573 版素材</div>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  说明：根目录的“圣诞快乐.html”与“蓝色圣诞树573代码\圣诞快乐.html”是同一份代码，但根目录缺少配套的“圣诞快乐_files”素材目录，单独打开会是黑屏，因此这条 GIF 是用 573 文件夹里的完整素材渲染的，观感与 573 版一致。<br>
+  所有 GIF 均为 10fps 左右、循环播放、长边 405–480px，单个不超过 1.6 MB，可直接当表情包发微信/QQ。
+</footer>
+
+</body>
+</html>

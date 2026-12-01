@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>手势魔法屋 · Gesture Magic</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0d17; font-family: "Microsoft YaHei", "PingFang SC", sans-serif; }
+
+  /* ---- 3D 画布 ---- */
+  #stage { position: fixed; inset: 0; display: block; }
+
+  /* ---- 顶部信息栏 ---- */
+  #hud {
+    position: fixed; top: 14px; left: 14px; z-index: 20;
+    background: rgba(13,16,30,.72); border: 1px solid rgba(120,140,255,.25);
+    border-radius: 12px; padding: 10px 14px; color: #dfe6ff;
+    backdrop-filter: blur(6px); user-select: none; min-width: 172px;
+  }
+  #hud h1 { font-size: 15px; font-weight: 700; letter-spacing: 1px; color: #fff; }
+  #hud h1 span { color: #7aa2ff; }
+  #hud .row { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 12px; color: #93a0cf; }
+  #hud .row b { color: #fff; font-weight: 600; }
+  #hud .row b.good { color: #2ed573; }
+  #hud .row b.warn { color: #ffa502; }
+  #hud .row b.bad  { color: #ff6b6b; }
+  #statusBar { margin-top: 6px; font-size: 12px; color: #7aa2ff; min-height: 15px; }
+
+  /* ---- 底部手势说明 ---- */
+  #legend {
+    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 20;
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; max-width: 94vw;
+  }
+  .card {
+    background: rgba(13,16,30,.72); border: 1px solid rgba(120,140,255,.22);
+    border-radius: 10px; padding: 7px 12px; color: #dfe6ff; font-size: 12px;
+    display: flex; align-items: center; gap: 7px; backdrop-filter: blur(6px); user-select: none;
+    transition: transform .15s, border-color .15s, background .15s;
+  }
+  .card .emoji { font-size: 17px; }
+  .card .g { color: #7aa2ff; font-weight: 600; }
+  .card .act { color: #fff; }
+  .card.hit { transform: translateY(-3px); border-color: #2ed573; background: rgba(46,213,115,.18); }
+
+  /* ---- 摄像头小窗 ---- */
+  #camPanel {
+    position: fixed; right: 14px; bottom: 14px; z-index: 30;
+    width: 176px; height: 132px; border-radius: 10px; overflow: hidden;
+    border: 1px solid rgba(120,140,255,.3); background: #000;
+    cursor: pointer; opacity: .92; box-shadow: 0 4px 18px rgba(0,0,0,.45);
+  }
+  #camPanel video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+  #camPanel canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #camPanel .tag { position: absolute; left: 5px; top: 4px; font-size: 10px; color: #fff; background: rgba(0,0,0,.5); padding: 1px 6px; border-radius: 6px; z-index: 2; }
+  #camPanel.mini { width: 56px; height: 42px; }
+
+  /* ---- 遮罩 / 启动状态 ---- */
+  #mask {
+    position: fixed; inset: 0; z-index: 40; background: #0b0d17;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; color: #dfe6ff;
+  }
+  #mask.hidden { display: none; }
+  #mask .spinner {
+    width: 44px; height: 44px; border-radius: 50%;
+    border: 3px solid rgba(122,162,255,.2); border-top-color: #7aa2ff;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #mask .msg { font-size: 14px; letter-spacing: 1px; }
+  #mask .sub { font-size: 12px; color: #71809f; }
+  #mask button {
+    margin-top: 6px; padding: 9px 22px; border: none; border-radius: 10px; cursor: pointer;
+    background: #7aa2ff; color: #0b0d17; font-size: 14px; font-weight: 700; letter-spacing: 1px;
+  }
+  #mask button:active { transform: scale(.97); }
+
+  /* ---- 点击生成提示（无摄像头演示模式）---- */
+  #demoTip {
+    position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 15;
+    color: rgba(223,230,255,.85); font-size: 14px; letter-spacing: 2px; text-shadow: 0 0 12px rgba(122,162,255,.6);
+    opacity: 0; transition: opacity .6s; pointer-events: none; text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="stage"></canvas>
+
+<div id="hud">
+  <h1>🪄 手势<span>魔法屋</span></h1>
+  <div class="row"><span>帧率</span><b id="fps">-- FPS</b></div>
+  <div class="row"><span>物体</span><b id="objCount">0 / 24</b></div>
+  <div class="row"><span>识别</span><b id="gesture">等待手势…</b></div>
+  <div id="statusBar">正在启动…</div>
+</div>
+
+<div id="legend">
+  <div class="card" data-g="fist"><span class="emoji">✊</span><span class="g">握拳</span><span class="act">变出正方体</span></div>
+  <div class="card" data-g="open"><span class="emoji">✋</span><span class="g">张开手掌</span><span class="act">变出球体</span></div>
+  <div class="card" data-g="victory"><span class="emoji">✌️</span><span class="g">比V</span><span class="act">变出圆锥</span></div>
+  <div class="card" data-g="thumb"><span class="emoji">👍</span><span class="g">竖大拇指</span><span class="act">变出圆柱</span></div>
+  <div class="card" data-g="ok"><span class="emoji">👌</span><span class="g">OK</span><span class="act">变出四面体</span></div>
+  <div class="card" data-g="rock"><span class="emoji">🤘</span><span class="g">摇滚</span><span class="act">清空全场</span></div>
+</div>
+
+<div id="camPanel" title="点击放大 / 缩小">
+  <video id="cam" muted playsinline autoplay></video>
+  <canvas id="overlay"></canvas>
+  <div class="tag">摄像头</div>
+</div>
+
+<div id="mask" class="hidden">
+  <div class="spinner" id="maskSpinner"></div>
+  <div class="msg" id="maskMsg">正在加载手势引擎…</div>
+  <div class="sub" id="maskSub">首次启动需加载模型（约 8MB），请稍候</div>
+  <div id="maskBtns"></div>
+</div>
+
+<div id="demoTip">无摄像头演示模式：点击屏幕任意位置即可变出物体 ✨</div>
+
+<script src="vendor/three.min.js"></script>
+<script>
+/* ============================================================
+ *  手势魔法屋 —— 性能优化要点
+ *  1) 摄像头仅 320x240，检测用 CPU 推理（GPU 在无显卡/WebView
+ *     环境下会静默挂起，直接避开，CPU 对手势检测足够快）
+ *  2) 手势检测「降频」：每 N 帧才跑一次，且按实时 FPS 自适应
+ *  3) 3D 对象池：所有物体预创建，生成/回收零开销（无 GC 卡顿）
+ *  4) 关闭阴影贴图，限制像素比，材质用廉价 Lambert
+ *  5) 手势去抖 + 冷却，避免同一手势连发
+ *  6) 渐进增强：页面先进入鼠标演示模式，手势引擎后台加载，
+ *     成功后再自动切换到手势控制 —— 永不阻塞、永不白屏
+ * ============================================================ */
+
+// 全局错误捕获：任何异常都显示到状态栏，便于定位
+window.addEventListener('error', (e) => {
+  try { setStatus('⚠️ 运行错误: ' + e.message); } catch (_) {}
+});
+window.addEventListener('unhandledrejection', (e) => {
+  try { setStatus('⚠️ ' + (e.reason && e.reason.message ? e.reason.message : '后台任务失败')); } catch (_) {}
+});
+
+let FilesetResolver, HandLandmarker;   // vision 库（动态加载，失败可降级）
+
+const $ = (id) => document.getElementById(id);
+
+/* ---------- 配置 ---------- */
+const POOL_PER_TYPE = 6;          // 每种物体池大小
+const MAX_OBJECTS   = 24;         // 场景存活上限
+const GROUND_Y      = -2.2;       // 地面高度
+const DETECT_EVERY  = 3;          // 基础：每 3 帧检测一次
+const COOLDOWN_MS   = 650;        // 手势触发冷却
+const CONFIRM_FRAMES = 2;         // 连续确认帧数（去抖）
+
+/* ---------- 场景 ---------- */
+const canvas = $('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75)); // 限制像素比防卡
+renderer.setClearColor(0x0b0d17, 1);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 60);
+camera.position.set(0, 1.6, 7.2);
+camera.lookAt(0, 0.2, 0);
+
+// 灯光（2 盏定向光 + 1 环境光，比阴影贴图便宜得多）
+scene.add(new THREE.AmbientLight(0x8899cc, 0.75));
+const key = new THREE.DirectionalLight(0xffffff, 1.05); key.position.set(3, 6, 4); scene.add(key);
+const rim = new THREE.DirectionalLight(0x7aa2ff, 0.5);  rim.position.set(-4, 3, -3); scene.add(rim);
+
+// 地面网格
+const grid = new THREE.GridHelper(14, 14, 0x5566aa, 0x334466);
+grid.position.y = GROUND_Y;
+scene.add(grid);
+
+// 静态星空（200 点，一次性创建，不参与动画）
+{
+  const n = 200, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    pos[i*3]   = (Math.random() - .5) * 40;
+    pos[i*3+1] = Math.random() * 12 + 2;
+    pos[i*3+2] = -Math.random() * 25 - 4;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xaabbff, size: 0.06, sizeAttenuation: true })));
+}
+
+/* ---------- 对象池（预创建，零运行时分配） ---------- */
+const TYPES = {
+  box:      { name: '正方体',  color: 0xff4757, make: () => new THREE.Mesh(new THREE.BoxGeometry(0.9,0.9,0.9), mkMat()) },
+  sphere:   { name: '球体',    color: 0x1e90ff, make: () => new THREE.Mesh(new THREE.SphereGeometry(0.52, 24, 18), mkMat()) },
+  cone:     { name: '圆锥',    color: 0x2ed573, make: () => new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.95, 24), mkMat()) },
+  cylinder: { name: '圆柱',    color: 0xa55eea, make: () => new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.95, 24), mkMat()) },
+  tetra:    { name: '四面体',  color: 0xffa502, make: () => new THREE.Mesh(new THREE.TetrahedronGeometry(0.62), mkMat()) },
+};
+function mkMat() { return new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 1 }); }
+
+// 假阴影贴片（共享几何与材质，比 shadow map 便宜）
+const shadowGeo = new THREE.PlaneGeometry(1.5, 1.5);
+const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
+
+const pools = {};   // type -> mesh[]
+const active = [];  // 存活物体 { mesh, shadow, type, vel:{x,y,z}, spin, idle }
+for (const t in TYPES) {
+  pools[t] = [];
+  for (let i = 0; i < POOL_PER_TYPE; i++) {
+    const m = TYPES[t].make();
+    m.material.color.setHex(TYPES[t].color);
+    m.visible = false;
+    scene.add(m);
+    const s = new THREE.Mesh(shadowGeo, shadowMat);
+    s.visible = false;
+    scene.add(s);
+    pools[t].push({ mesh: m, shadow: s });
+  }
+}
+
+function spawn(type, x, y, z) {
+  if (active.length >= MAX_OBJECTS) {           // 超上限：回收最老物体
+    const old = active.shift();
+    recycle(old);
+  }
+  const item = pools[type].find(p => !p.mesh.visible);
+  if (!item) return;
+  const { mesh, shadow } = item;
+  mesh.visible = shadow.visible = true;
+  mesh.position.set(x, y, z);
+  mesh.scale.setScalar(0.001);                   // 从 0 弹出
+  mesh.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, 0);
+  mesh.material.opacity = 1;
+  const rec = {
+    mesh, shadow, type,
+    vel: { x: (Math.random()-.5)*1.6, y: 3.6 + Math.random()*1.2, z: (Math.random()-.5)*1.2 },
+    spin: { x: (Math.random()-.5)*2.4, y: (Math.random()-.5)*2.4, z: 0 },
+    age: 0, idle: 0, popping: true
+  };
+  active.push(rec);
+  flashCard(type);                               // UI 高亮反馈
+  beep(440 + Math.random()*240);                 // 音效反馈
+  return rec;
+}
+
+function recycle(rec) {
+  rec.mesh.visible = rec.shadow.visible = false;
+  const idx = active.indexOf(rec);
+  if (idx >= 0) active.splice(idx, 1);
+}
+
+function clearAll() {
+  while (active.length) recycle(active[0]);
+}
+
+/* ---------- 轻量物理 + 动画 ---------- */
+const clock = new THREE.Clock();
+const G = -14;
+const BOUNCE = 0.52;
+
+function update(dt) {
+  for (let i = active.length - 1; i >= 0; i--) {
+    const r = active[i];
+    r.age += dt;
+
+    // 弹出动画：0.001 -> 1（0.28s 弹性）
+    if (r.popping) {
+      const t = Math.min(1, r.age / 0.28);
+      const s = 1 - Math.pow(1 - t, 3) + Math.sin(t * Math.PI * 2) * 0.15 * (1 - t);
+      r.mesh.scale.setScalar(Math.max(0.001, s));
+      if (t >= 1) r.popping = false;
+    }
+
+    // 物理
+    r.vel.y += G * dt;
+    r.mesh.position.x += r.vel.x * dt;
+    r.mesh.position.y += r.vel.y * dt;
+    r.mesh.position.z += r.vel.z * dt;
+
+    // 地面反弹
+    if (r.mesh.position.y < GROUND_Y + 0.45) {
+      r.mesh.position.y = GROUND_Y + 0.45;
+      if (Math.abs(r.vel.y) > 0.6) r.vel.y = -r.vel.y * BOUNCE;
+      else { r.vel.y = 0; r.vel.x *= 0.9; r.vel.z *= 0.9; }
+    }
+
+    // 旋转
+    r.mesh.rotation.x += r.spin.x * dt;
+    r.mesh.rotation.y += r.spin.y * dt;
+
+    // 假阴影
+    const h = r.mesh.position.y - (GROUND_Y + 0.45);
+    r.shadow.position.set(r.mesh.position.x, GROUND_Y + 0.01, r.mesh.position.z);
+    r.shadow.scale.setScalar(1.2 / (1 + h * 1.4));
+    r.shadow.material.opacity = Math.max(0.05, 0.28 - h * 0.09);
+
+    // 静止 4 秒后淡出回收
+    if (Math.abs(r.vel.y) < 0.05) r.idle += dt; else r.idle = 0;
+    if (r.idle > 4) {
+      r.mesh.material.opacity = Math.max(0, 1 - (r.idle - 4) / 0.5);
+      r.mesh.scale.multiplyScalar(1 - dt * 2);
+      if (r.idle > 4.5) recycle(r);
+    }
+  }
+}
+
+/* ---------- 手势识别（MediaPipe，降频 + 自适应） ---------- */
+const video = $('cam');
+const overlay = $('overlay');
+const octx = overlay.getContext('2d');
+const camPanel = $('camPanel');
+let landmarker = null;
+let detectCounter = 0;
+let detectEvery = DETECT_EVERY;
+let lastGesture = 'none';
+let votes = [];
+let cooldownUntil = 0;
+let handsVisible = false;
+let fps = 60;
+
+const HAND_CONNECTIONS = [
+  [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],
+  [5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],
+  [13,17],[17,18],[18,19],[19,20],[0,17]
+];
+const LABEL = { fist: '✊ 握拳', open: '✋ 张开', victory: '✌️ 比V', thumb: '👍 大拇指', ok: '👌 OK', rock: '🤘 摇滚' };
+const ACTION = { fist: 'box', open: 'sphere', victory: 'cone', thumb: 'cylinder', ok: 'tetra', rock: 'clear' };
+
+function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); }
+
+// 手指伸展判断：指尖到手腕距离 / 指根到手腕距离
+function fingerState(lm, tip, base) {
+  const w = lm[0];
+  const r = dist(lm[tip], w) / Math.max(1e-5, dist(lm[base], w));
+  return r > 1.22;   // >阈值=伸展
+}
+
+function classifyGesture(lm) {
+  const thumb = fingerState(lm, 4, 2);
+  const index = fingerState(lm, 8, 5);
+  const middle = fingerState(lm, 12, 9);
+  const ring = fingerState(lm, 16, 13);
+  const pinky = fingerState(lm, 20, 17);
+  const extended = [thumb, index, middle, ring, pinky].filter(Boolean).length;
+
+  const okDist = dist(lm[4], lm[8]);
+  if (okDist < 0.055 && index && middle) return 'ok';           // 拇指尖贴近食指尖
+  if (extended === 0) return 'fist';                             // 全握
+  if (extended === 5) return 'open';                             // 全张
+  if (index && middle && !ring && !pinky) return 'victory';      // 比V
+  if (index && pinky && !middle && !ring) return 'rock';         // 摇滚
+  if (thumb && !index && !middle && !ring && !pinky) return 'thumb'; // 竖拇指
+  return 'none';
+}
+
+function drawSkeleton(lm) {
+  octx.clearRect(0, 0, overlay.width, overlay.height);
+  octx.save();
+  octx.translate(overlay.width, 0); octx.scale(-1, 1);           // 镜像对齐画面
+  const sx = overlay.width, sy = overlay.height;
+  octx.strokeStyle = '#7aa2ff'; octx.lineWidth = 2; octx.globalAlpha = 0.8;
+  for (const [a, b] of HAND_CONNECTIONS) {
+    octx.beginPath();
+    octx.moveTo(lm[a].x * sx, lm[a].y * sy);
+    octx.lineTo(lm[b].x * sx, lm[b].y * sy);
+    octx.stroke();
+  }
+  octx.fillStyle = '#2ed573';
+  for (const p of lm) {
+    octx.beginPath();
+    octx.arc(p.x * sx, p.y * sy, 3, 0, Math.PI * 2);
+    octx.fill();
+  }
+  octx.restore();
+}
+
+function onResults(result) {
+  handsVisible = result.landmarks.length > 0;
+  if (!handsVisible) { $('gesture').textContent = '等待手势…'; return; }
+
+  // 只取第一只手做交互（避免多手误触发）
+  const lm = result.landmarks[0];
+  drawSkeleton(lm);
+
+  // 生成位置：镜像手坐标 -> 3D
+  const x = (0.5 - lm[9].x) * 7;
+  const y = (0.5 - lm[9].y) * 6 + 0.6;
+  const z = -2.4 - (1 - lm[9].z) * 2;
+
+  // 去抖：连续 CONFIRM_FRAMES 次同手势才触发
+  const g = classifyGesture(lm);
+  votes.push(g);
+  if (votes.length > CONFIRM_FRAMES) votes.shift();
+  const stable = votes.length === CONFIRM_FRAMES && votes.every(v => v === g);
+
+  if (stable && g !== 'none' && g !== lastGesture && performance.now() > cooldownUntil) {
+    lastGesture = g;
+    cooldownUntil = performance.now() + COOLDOWN_MS;
+    if (ACTION[g] === 'clear') {
+      clearAll();
+      beep(180, 0.6);
+    } else {
+      spawn(ACTION[g], x + (Math.random() - .5) * 0.3, y, z);
+    }
+  } else if (g !== lastGesture) {
+    // 非稳定也更新展示（不触发）
+  }
+  $('gesture').textContent = LABEL[g] || '—';
+  $('gesture').className = (g === 'none') ? '' : 'good';
+}
+
+/* ---------- 音效（WebAudio 合成，无资源加载） ---------- */
+let actx = null;
+function beep(freq, dur = 0.32) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();   // 手势非点击交互，需主动恢复
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.14, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0008, actx.currentTime + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + dur);
+  } catch (e) { /* 无音频设备时静默 */ }
+}
+
+/* ---------- UI 反馈 ---------- */
+function flashCard(type) {
+  const el = document.querySelector(`.card[data-g="${type}"]`);
+  if (!el) return;
+  el.classList.add('hit');
+  setTimeout(() => el.classList.remove('hit'), 240);
+}
+function setStatus(t) { $('statusBar').textContent = t; }
+function setFps(f) {
+  const el = $('fps');
+  el.textContent = f.toFixed(0) + ' FPS';
+  el.className = f >= 50 ? 'good' : (f >= 30 ? 'warn' : 'bad');
+}
+
+/* ---------- 主循环（rAF，只做动画更新，不跑检测） ---------- */
+let frame = 0, fpsFrames = 0, fpsTime = performance.now();
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(clock.getDelta(), 0.05);   // 防止切后台后大跳帧
+
+  // 降频检测：由实时 FPS 自适应
+  if (landmarker && video.readyState >= 2 && !video.paused) {
+    detectCounter++;
+    if (detectCounter >= detectEvery) {
+      detectCounter = 0;
+      // tasks-vision 的 detectForVideo 是同步 API（不是 Promise），直接拿返回值
+      const r = landmarker.detectForVideo(video, performance.now());
+      if (r) onResults(r);
+    }
+    // 自适应：FPS 越低检测间隔越大
+    detectEvery = fps > 52 ? 2 : (fps > 36 ? 3 : 5);
+  }
+
+  update(dt);
+  renderer.render(scene, camera);
+  $('objCount').textContent = active.length + ' / ' + MAX_OBJECTS;
+
+  fpsFrames++;
+  const now = performance.now();
+  if (now - fpsTime >= 1000) {
+    fps = fpsFrames * 1000 / (now - fpsTime);
+    setFps(fps);
+    fpsFrames = 0; fpsTime = now;
+  }
+}
+
+/* ---------- 初始化 ---------- */
+// 超时包装：GPU delegate 在无 GPU/WebView 环境会静默挂起永不返回，必须强制超时
+function withTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise((_, rej) => setTimeout(() => rej(new Error(label + ' 超时(' + ms + 'ms)')), ms))
+  ]);
+}
+
+// 动态加载 vision 库（普通脚本中 await import，失败可捕获降级）
+async function loadVisionLib() {
+  if (FilesetResolver) return;
+  try {
+    const mod = await import('./vendor/vision_bundle.mjs');
+    FilesetResolver = mod.FilesetResolver;
+    HandLandmarker = mod.HandLandmarker;
+  } catch (e) {
+    throw new Error('vision 库加载失败: ' + (e.message || e));
+  }
+}
+
+// 模型加载：WASM 大文件偶发竞态 abort，重试 + 全程超时（默认 CPU，避免 GPU 挂起）
+async function loadLandmarker(delegate, retries, timeoutMs) {
+  for (let i = 0; i < retries; i++) {
+    try {
+      await loadVisionLib();
+      setStatus(`加载手势引擎（${delegate}，第 ${i + 1}/${retries} 次）…`);
+      const vision = await withTimeout(
+        FilesetResolver.forVisionTasks('vendor/wasm'), timeoutMs, 'wasm');
+      return await withTimeout(
+        HandLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: 'vendor/hand_landmarker.task', delegate },
+          runningMode: 'VIDEO',
+          numHands: 2,
+          minHandDetectionConfidence: 0.5,
+          minHandPresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        }), timeoutMs, '模型');
+    } catch (err) {
+      console.warn('[loadLandmarker ' + delegate + ']', err);
+      if (i < retries - 1) {
+        setStatus(`加载失败（${err.message}），正在重试 ${i + 1}/${retries - 1}…`);
+        await new Promise(r => setTimeout(r, 700));
+      }
+    }
+  }
+  return null;
+}
+
+// 摄像头权限被拒引导（浏览器会持久记住拒绝，必须刷新才重新弹窗）
+function showPermHint() {
+  $('maskSpinner').style.display = 'none';
+  $('maskMsg').textContent = '📷 摄像头权限被拒';
+  $('maskSub').innerHTML =
+    '点击浏览器地址栏左侧的 <b>摄像头图标</b> → 选择「允许」<br>' +
+    '然后点击下方按钮刷新页面（浏览器会记住拒绝状态，必须刷新才生效）';
+  $('maskBtns').innerHTML =
+    '<button onclick="location.reload()">✅ 我已允许，刷新页面</button>' +
+    '<button onclick="enterDemoMode()" style="background:transparent;color:#7aa2ff;border:1px solid #7aa2ff">跳过，用鼠标演示</button>';
+}
+
+/* ---------- 初始化（渐进增强：页面先可用，引擎后台加载） ---------- */
+let camMode = false;   // 手势模式已激活
+let demoInit = false;  // 鼠标演示监听只挂一次
+
+function enableDemoMouse() {
+  if (demoInit) return;
+  demoInit = true;
+  window.addEventListener('pointerdown', (e) => {
+    if (camMode) return;                       // 手势模式下手势接管
+    const x = (e.clientX / innerWidth - 0.5) * 7;
+    const y = (1 - e.clientY / innerHeight) * 5 + 0.8;
+    const keys = Object.keys(TYPES);
+    spawn(keys[(Math.random() * keys.length) | 0], x, y, -3);
+  });
+}
+
+function enterDemoMode() {
+  $('mask').classList.add('hidden');
+  $('demoTip').style.opacity = 1;
+  setStatus('点击屏幕即可变出物体（手势引擎后台加载中…）');
+  enableDemoMouse();
+}
+
+async function init() {
+  // 1) 页面立即进入可玩状态（不阻塞、不白屏）
+  enterDemoMode();
+
+  // 2) 后台加载手势引擎（默认 CPU，GPU 在无显卡/WebView 下会挂起，直接避开）
+  landmarker = await loadLandmarker('CPU', 2, 15000);
+  if (!landmarker) {
+    setStatus('手势引擎加载失败，可用鼠标点击游玩');
+    return;
+  }
+
+  // 3) 引擎就绪后请求摄像头，成功则切换手势控制
+  setStatus('手势引擎就绪，请求摄像头…');
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: 'user' },
+      audio: false
+    });
+    video.srcObject = stream;
+    await video.play();
+    await new Promise(res => video.onloadedmetadata = res);
+    overlay.width = video.videoWidth || 320;
+    overlay.height = video.videoHeight || 240;
+    camMode = true;
+    $('demoTip').style.opacity = 0;
+    setStatus('✅ 摄像头就绪，把手伸到镜头前试试！');
+  } catch (err) {
+    console.warn('camera error:', err.name);
+    if (err.name === 'NotAllowedError') {
+      showPermHint();
+    } else if (err.name === 'NotFoundError') {
+      $('maskSpinner').style.display = 'none';
+      $('maskMsg').textContent = '未检测到摄像头';
+      $('maskSub').textContent = '当前保持鼠标演示模式。如需手势，请连接摄像头后刷新页面。';
+      $('maskBtns').innerHTML = '<button onclick="enterDemoMode()">好的，继续鼠标演示</button>';
+    } else {
+      setStatus('摄像头不可用，保持鼠标演示');
+    }
+  }
+}
+
+// 关闭页面时释放摄像头（避免指示灯常亮）
+function stopCam() {
+  if (video.srcObject) {
+    video.srcObject.getTracks().forEach(t => t.stop());
+    video.srcObject = null;
+  }
+}
+addEventListener('pagehide', stopCam);
+addEventListener('beforeunload', stopCam);
+
+// 窗口适配
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+renderer.setSize(innerWidth, innerHeight);
+
+// 摄像头小窗点击缩放
+camPanel.addEventListener('click', () => camPanel.classList.toggle('mini'));
+
+// 启动（#demo：跳过引擎与摄像头，纯鼠标演示）
+requestAnimationFrame(loop);
+if (location.hash === '#demo') {
+  $('mask').classList.add('hidden');
+  $('demoTip').style.opacity = 1;
+  setStatus('演示模式（#demo）：点击屏幕变出物体');
+  enableDemoMouse();
+} else {
+  init();
+}
+</script>
+</body>
+</html>

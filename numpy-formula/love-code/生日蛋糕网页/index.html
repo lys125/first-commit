@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<meta name="theme-color" content="#0a0d14" />
+<title>生日快乐</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%82%3C/text%3E%3C/svg%3E" />
+<link rel="stylesheet" href="./css/style.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/build/three.module.js",
+    "three/addons/": "./vendor/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+  <canvas id="webgl"></canvas>
+
+  <!-- 暖色调叠加层 -->
+  <div id="warmLayer" class="fx-layer"></div>
+  <div id="vignette" class="fx-layer"></div>
+  <div id="dim" class="fx-layer"></div>
+
+  <!-- 粒子文字层 -->
+  <canvas id="fx"></canvas>
+
+  <!-- 信 -->
+  <div id="letterWrap">
+    <div class="letterVeil"></div>
+    <div class="letterShadow"></div>
+    <div class="letter" id="letter">
+      <div class="paper">
+        <div class="grain"></div>
+        <div class="wash"></div>
+        <div class="washi"></div>
+        <div class="pgno">4.05</div>
+        <svg class="deco deco-tr" id="decoTR" viewBox="0 0 260 200" aria-hidden="true"></svg>
+        <svg class="deco deco-bl" id="decoBL" viewBox="0 0 170 160" aria-hidden="true"></svg>
+        <div class="hello">hello</div>
+        <div class="to" id="letterTo">致 亲爱的你</div>
+        <div class="lines" id="letterLines"></div>
+        <div class="sig" id="letterSig"></div>
+        <div class="seal" id="letterSeal">❤</div>
+        <div class="foot">HAPPY BIRTHDAY · WITH LOVE</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提示 -->
+  <div id="hint"></div>
+  <div id="spinHint">← 按住拖动　转动蛋糕 →</div>
+  <div id="micMeter"><i></i></div>
+
+  <!-- 结尾字幕 -->
+  <div id="finale">
+    <div class="f-title" id="finalTitle"></div>
+    <div class="f-sub" id="finalSub"></div>
+  </div>
+
+  <!-- 右上角按钮 -->
+  <div id="ui">
+    <button id="cakeBtn" title="换个蛋糕">🎂</button>
+    <button id="musicBtn" title="音乐">♪</button>
+    <button id="editBtn" title="自定义内容">✎</button>
+  </div>
+  <button id="skipBtn">跳过 ›</button>
+
+  <!-- 自定义面板 -->
+  <div id="editor">
+    <div class="ed-card">
+      <h3>自定义你的信</h3>
+      <label>收信人<input id="edTo" type="text" placeholder="亲爱的你" /></label>
+      <label>信的正文（一行一段）<textarea id="edLines" rows="9" placeholder="今天是你来到这个世界的日子。&#10;……"></textarea></label>
+      <label>落款<input id="edSig" type="text" placeholder="—— 一个想给你过生日的人" /></label>
+      <label>大标题（粒子文字，可自定义）<input id="edTitle" type="text" placeholder="生日快乐" /></label>
+      <label>结尾一行字<input id="edSub" type="text" placeholder="愿你被这个世界温柔以待" /></label>
+      <div class="ed-actions">
+        <button id="edReset">恢复默认</button>
+        <button id="edCancel">取消</button>
+        <button id="edSave" class="primary">保存并重播</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 换蛋糕 -->
+  <div id="cakePicker">
+    <div class="ck-card">
+      <h3>选一个蛋糕</h3>
+      <div class="ck-grid" id="ckGrid"></div>
+      <div class="ck-tip">点一下立刻换上，刷新后也会记得你选的那个</div>
+      <div class="ck-actions"><button id="ckClose" class="primary">好了</button></div>
+    </div>
+  </div>
+
+  <!-- 换蛋糕时的提示 -->
+  <div id="cakeToast"></div>
+
+  <!-- 加载 -->
+  <div id="loading">
+    <div class="ld-inner">
+      <div class="ld-cake">🎂</div>
+      <div class="ld-bar"><i id="ldBar"></i></div>
+      <div class="ld-text" id="ldText">正在点亮蜡烛…</div>
+    </div>
+  </div>
+
+  <script src="./js/config.js"></script>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>今晚，整片星空将为你一人闪烁</title>
+<style>
+  /* ============================================================
+     纯黑星空 · 单文件网页特效
+     零依赖：直接双击本文件即可运行，也可丢到任意静态托管上
+     ============================================================ */
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #000; overflow: hidden;
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body { cursor: crosshair; }
+
+  #sky, #fx { position: fixed; inset: 0; display: block; }
+  #sky { z-index: 1; }
+  #fx  { z-index: 8; pointer-events: none; }
+
+  /* 极淡的星云光晕 + 四周压暗，保证主色仍是纯黑 */
+  #glow {
+    position: fixed; inset: 0; z-index: 2; pointer-events: none;
+    background:
+      radial-gradient(38% 46% at 26% 30%, rgba(70, 92, 170, .10), transparent 70%),
+      radial-gradient(34% 40% at 76% 68%, rgba(120, 80, 170, .09), transparent 72%),
+      radial-gradient(60% 55% at 50% 50%, rgba(255, 255, 255, .022), transparent 70%),
+      radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, .78) 100%);
+  }
+
+  /* 竖排诗句雨 */
+  #verseLayer { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+  .verse {
+    position: absolute; top: 0; left: 0;
+    writing-mode: vertical-rl;
+    white-space: nowrap;
+    font-family: "Kaiti SC", "STKaiti", "KaiTi", "楷体", "Songti SC", serif;
+    letter-spacing: .3em;
+    color: #e3ecff;
+    text-shadow: 0 0 10px rgba(170, 200, 255, .55);
+    user-select: none;
+    will-change: transform, opacity;
+  }
+
+  /* 中央文字 */
+  #stage {
+    position: fixed; inset: 0; z-index: 5;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; pointer-events: none;
+    padding: 0 6vw;
+  }
+  #stage::before {
+    content: ""; position: absolute; inset: 0;
+    /* 中央压暗一层：让飘落的诗句不干扰主标题，同时托出发光文字 */
+    background:
+      radial-gradient(ellipse 46% 40% at center, rgba(0, 0, 0, .84), rgba(0, 0, 0, 0) 78%),
+      radial-gradient(ellipse at center, rgba(120, 150, 255, .075), transparent 70%);
+    filter: blur(14px); pointer-events: none;
+  }
+  #eyebrow, #sub, #sign, #hint { position: relative; }
+  #eyebrow {
+    font-size: clamp(9px, 1vw, 12px); letter-spacing: .55em;
+    color: rgba(210, 226, 255, .55); margin-bottom: 26px; text-transform: uppercase;
+  }
+  #title {
+    position: relative; margin: 0;
+    font-size: clamp(21px, 3.4vw, 46px);
+    font-weight: 500; letter-spacing: .14em; line-height: 1.65;
+    color: #fff;
+    text-shadow: 0 0 18px rgba(190, 215, 255, .75), 0 0 54px rgba(120, 160, 255, .38);
+    max-width: 94vw;
+  }
+  #title .ch {
+    display: inline-block; opacity: 0;
+    animation: charIn .95s cubic-bezier(.2, .8, .2, 1) forwards;
+  }
+  /* 主标题下面的第二行文案：暖色柔光，和冷色星空区分开 */
+  #title2 {
+    position: relative; margin: 18px 0 0;
+    font-size: clamp(16px, 2.2vw, 30px);
+    font-weight: 400; letter-spacing: .18em; line-height: 1.6;
+    color: #ffe9d8;
+    text-shadow: 0 0 16px rgba(255, 200, 160, .6), 0 0 42px rgba(255, 170, 130, .3);
+    max-width: 94vw;
+  }
+  #title2:empty { display: none; }   /* 留空就不占位 */
+  #sub {
+    margin-top: 24px; font-size: clamp(11px, 1.25vw, 15px);
+    letter-spacing: .16em; color: rgba(224, 234, 255, .72); font-style: italic;
+  }
+  #sign {
+    margin-top: 34px; font-size: clamp(11px, 1.15vw, 14px);
+    letter-spacing: .2em; color: rgba(210, 226, 255, .58);
+  }
+  #hint {
+    margin-top: 62px; font-size: 11px; letter-spacing: .22em;
+    color: rgba(200, 216, 255, .38); transition: opacity 1.2s ease;
+  }
+  #hint.gone { opacity: 0; }
+
+  .fade { animation: fadeUp 1.3s cubic-bezier(.2, .8, .2, 1) both; }
+  #eyebrow.fade { animation-delay: .1s; }
+  #title2.fade  { animation-delay: 1.45s; }
+  #sub.fade     { animation-delay: 1.9s; }
+  #sign.fade    { animation-delay: 2.3s; }
+  #hint.fade    { animation-delay: 2.8s; }
+
+  @keyframes charIn {
+    from { opacity: 0; transform: translateY(14px); filter: blur(6px); }
+    to   { opacity: 1; transform: translateY(0);    filter: blur(0); }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* 设置面板 */
+  #toggle {
+    position: fixed; right: 18px; bottom: 18px; z-index: 21;
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 1px solid rgba(190, 210, 255, .25);
+    background: rgba(14, 18, 32, .65); color: rgba(220, 232, 255, .8);
+    font-size: 17px; cursor: pointer; backdrop-filter: blur(8px);
+    transition: transform .25s ease, border-color .25s ease;
+  }
+  #toggle:hover { transform: rotate(45deg); border-color: rgba(190, 210, 255, .6); }
+  #panel {
+    position: fixed; right: 18px; bottom: 68px; z-index: 20;
+    width: min(320px, calc(100vw - 36px)); padding: 20px;
+    border-radius: 14px; border: 1px solid rgba(160, 190, 255, .18);
+    background: rgba(10, 13, 24, .88); backdrop-filter: blur(14px);
+    box-shadow: 0 18px 60px rgba(0, 0, 0, .6);
+    color: #e6edff; font-size: 12px;
+    transition: opacity .28s ease, transform .28s ease;
+  }
+  #panel.hidden { opacity: 0; transform: translateY(12px) scale(.97); pointer-events: none; }
+  #panel h3 { margin: 0 0 14px; font-size: 13px; font-weight: 500; letter-spacing: .18em; color: #fff; }
+  #panel label { display: block; margin: 11px 0 5px; color: rgba(210, 226, 255, .65); letter-spacing: .08em; }
+  #panel input[type=text], #panel select {
+    width: 100%; padding: 8px 10px; margin-top: 5px;
+    border: 1px solid rgba(160, 190, 255, .22); border-radius: 7px;
+    background: rgba(255, 255, 255, .045); color: #fff; font-size: 12px;
+    font-family: inherit; outline: none;
+  }
+  #panel select { background: rgba(18, 24, 42, .95); cursor: pointer; }
+  #panel select option { background: #12182a; color: #fff; }
+  #panel input[type=text]:focus, #panel select:focus { border-color: rgba(160, 190, 255, .6); }
+  #panel input[type=range] { width: 100%; accent-color: #9ab6ff; margin-top: 8px; }
+  .checks { display: flex; gap: 16px; margin-top: 14px; flex-wrap: wrap; }
+  .checks label { display: flex; align-items: center; gap: 5px; margin: 0; color: rgba(210, 226, 255, .72); }
+  .checks input { accent-color: #9ab6ff; }
+  .row { display: flex; gap: 8px; margin-top: 18px; }
+  .row button {
+    flex: 1; padding: 9px 0; border-radius: 7px; cursor: pointer;
+    border: 1px solid rgba(160, 190, 255, .3);
+    background: rgba(120, 155, 255, .16); color: #eaf1ff;
+    font-family: inherit; font-size: 12px; letter-spacing: .1em;
+  }
+  .row button:hover { background: rgba(120, 155, 255, .32); }
+  .row button.ghost { background: transparent; }
+  .row button:disabled { opacity: .48; cursor: progress; }
+  .tip { margin: 14px 0 0; line-height: 1.7; color: rgba(190, 208, 245, .42); font-size: 11px; }
+  #gifRow { margin-top: 10px; }
+  #gifStatus { min-height: 2.8em; margin-top: 8px; color: rgba(180, 220, 255, .62); }
+
+  @media (max-width: 600px) {
+    #title { letter-spacing: .06em; }
+    #title2 { margin-top: 12px; letter-spacing: .1em; }
+    #sub { margin-top: 18px; }
+    #sign { margin-top: 24px; }
+    #hint { margin-top: 44px; }
+    #toggle { right: 14px; bottom: 14px; }
+    #panel { right: 14px; bottom: 62px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #title .ch { animation-duration: .01s; }
+    .fade { animation-duration: .01s; }
+  }
+</style>
+</head>
+<body>
+  <canvas id="sky"></canvas>
+  <div id="glow"></div>
+  <div id="verseLayer"></div>
+
+  <main id="stage">
+    <div id="eyebrow" class="fade">LOOK AT THE STARS</div>
+    <h1 id="title"></h1>
+    <div id="title2" class="fade"></div>
+    <div id="sub" class="fade"></div>
+    <div id="sign" class="fade"></div>
+    <div id="hint" class="fade">轻点屏幕 · 让星光为你绽放</div>
+  </main>
+
+  <canvas id="fx"></canvas>
+
+  <button id="toggle" title="定制文字 / 快捷键 H">⚙</button>
+  <section id="panel" class="hidden">
+    <h3>定制这片星空</h3>
+    <label>主标题<input id="inTitle" type="text" /></label>
+    <label>第二行文案<input id="Title2" type="text" placeholder="留空则不显示" /></label>
+    <label>英文副标题<input id="inSub" type="text" /></label>
+    <label>落款<input id="inSign" type="text" /></label>
+    <label>星光密度<input id="inDensity" type="range" min="100" max="700" step="20" /></label>
+    <label>诗句间距<input id="inGap" type="range" min="30" max="160" step="10" /></label>
+    <div class="checks">
+      <label><input id="inVerse" type="checkbox" checked />飘落诗句</label>
+      <label><input id="inMeteor" type="checkbox" checked />流星</label>
+      <label><input id="inAuto" type="checkbox" checked />自动绽放</label>
+    </div>
+    <div class="row">
+      <button id="btnApply">应用并播放</button>
+      <button id="btnReplay" class="ghost">重播</button>
+    </div>
+    <label>导出画质<select id="gifQuality">
+      <option value="wechat">微信友好 · 10fps · 320px · 3秒 · 约 0.2MB</option>
+      <option value="light">体积优先 · 10fps · 400px · 5秒 · 约 0.6MB</option>
+      <option value="smooth" selected>推荐 · 20fps · 480px · 5秒 · 约 1.5MB</option>
+      <option value="sharp">清晰 · 20fps · 560px · 5秒 · 约 2MB</option>
+      <option value="hd">高清 · 20fps · 720px · 5秒 · 约 3MB</option>
+      <option value="ultra">高帧率 · 50fps · 320px · 3秒 · 仅浏览器稳定</option>
+    </select></label>
+    <div class="row" id="gifRow">
+      <button id="btnGif" class="ghost">导出动图 GIF</button>
+      <button id="btnVideo" class="ghost">导出视频 MP4</button>
+    </div>
+    <p id="gifStatus" class="tip">动图受 GIF 格式与播放器限制；想要真正丝滑请导出视频</p>
+    <p class="tip">点击画面任意处可绽放星光 · H 收面板 · R 重播 · G 动图 · V 视频<br />想长期保存：直接把这个 html 文件发给对方即可</p>
+  </section>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ================== ① 只改这里，就能换成你自己的文案 ================== */
+  const CONFIG = {
+    title:   '今晚，整片星空将为你一人闪烁',
+    title2:  'baby, 生日快乐！',  // 主标题下面那一行，留空则不显示
+    sub:     'look at the stars · look how they shine for you',
+    sign:    '—— 写给你',
+    density: 380,      // 星星数量基准（会按屏幕大小自动缩放）
+    verseGap: 80,      // 同一列上下两句之间的空隙，越大越疏朗
+    verses:  true,     // 竖排诗句雨
+    meteors: true,     // 流星
+    autoBurst: true    // 自动绽放的星光
+  };
+
+  // 飘落的竖排诗句（100+ 句，可自行增删）。句子别太长，竖排才好看
+  const POEMS = [
+    '人生自是有情痴', '玲珑骰子安红豆', '入骨相思知不知', '若教眼底无离恨',
+    '不信人间有白头', '山有木兮木有枝', '心悦君兮君不知', '愿我如星君如月',
+    '夜夜流光相皎洁', '醉后不知天在水', '满船清梦压星河', '迢迢牵牛星',
+    '皎皎河汉女', '盈盈一水间', '脉脉不得语', '在天愿作比翼鸟',
+    '在地愿为连理枝', '月上柳梢头', '人约黄昏后', '众里寻他千百度',
+    '蓦然回首', '灯火阑珊处', '曾经沧海难为水', '除却巫山不是云',
+    '取次花丛懒回顾', '半缘修道半缘君', '此情可待成追忆', '只是当时已惘然',
+    '身无彩凤双飞翼', '心有灵犀一点通', '两情若是久长时', '又岂在朝朝暮暮',
+    '只愿君心似我心', '定不负相思意',
+    '星河滚烫', '你是人间理想', '月色真美', '风也温柔', '所爱隔山海',
+    '山海皆可平', '此心安处是吾乡', '一眼万年', '浮生只合尊前老',
+    '雪满长安道', '今夜月明人尽望', '不知秋思落谁家', '天阶夜色凉如水',
+    '坐看牵牛织女星', '银烛秋光冷画屏', '轻罗小扇扑流萤', '危楼高百尺',
+    '手可摘星辰', '不敢高声语', '恐惊天上人', '星垂平野阔', '月涌大江流',
+    '露从今夜白', '月是故乡明', '海上生明月', '天涯共此时', '情人怨遥夜',
+    '竟夕起相思', '灭烛怜光满', '披衣觉露滋', '不堪盈手赠', '还寝梦佳期',
+    '明月几时有', '把酒问青天', '但愿人长久', '千里共婵娟',
+    '我寄愁心与明月', '随君直到夜郎西', '春风十里不如你', '山河远阔',
+    '人间烟火', '无一是你', '无一不是你', '晓看天色暮看云', '行也思君',
+    '坐也思君', '只缘感君一回顾', '使我思君朝与暮', '思悠悠', '恨悠悠',
+    '恨到归时方始休', '月明人倚楼', '夜来幽梦忽还乡', '相顾无言',
+    '惟有泪千行', '赌书消得泼茶香', '当时只道是寻常', '一生一世一双人',
+    '半醉半醒半浮生', '星辰大海', '皆为奔赴', '宇宙山河', '浪漫不止',
+    '与你有关', '皆是浪漫', '晚风轻踩着云朵', '夕阳深处有人家',
+    '月亮奔你而来', '星光落进眼里', '你落在星光里', '此间星河',
+    '只为你亮', '漫长岁月', '与你同频', '万物温柔', '皆不如你'
+  ];
+
+  // 诗句的几种冷色调，混着用更有层次
+  const VERSE_COLORS = ['#e3ecff', '#d8e4ff', '#efe6ff', '#fff0d8', '#d6f2ff', '#f4e8ff'];
+
+  /* ================== ② 初始化 ================== */
+  const TAU = Math.PI * 2;
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) { CONFIG.meteors = false; CONFIG.autoBurst = false; }
+
+  const sky = document.getElementById('sky'), sctx = sky.getContext('2d');
+  const fx  = document.getElementById('fx'),  fctx = fx.getContext('2d');
+  const verseLayer = document.getElementById('verseLayer');
+  const titleEl = document.getElementById('title');
+  const title2El = document.getElementById('title2');
+  const subEl   = document.getElementById('sub');
+  const signEl  = document.getElementById('sign');
+  const hintEl  = document.getElementById('hint');
+  const eyebrowEl = document.getElementById('eyebrow');
+  const panel = document.getElementById('panel');
+
+  const STAR_COLORS = ['255,255,255', '205,225,255', '255,236,198', '222,206,255', '186,224,255'];
+  let W = 0, H = 0, DPR = 1;
+  let stars = [], meteors = [], particles = [], rings = [], verses = [], columns = [];
+  let time = 0, prev = 0;
+  let mx = 0, my = 0, tmx = 0, tmy = 0;
+  let meteorTimer = 1.6, verseTimer = 0, autoTimer = 3.5;
+  let hintTimer = null;
+
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const clamp = v => Math.max(0, Math.min(1, v));
+
+  function buildStars() {
+    const scale = Math.min(1.7, Math.max(.5, (W * H) / (1440 * 900)));
+    const n = Math.round(CONFIG.density * scale * (reduce ? .6 : 1));
+    stars = [];
+    for (let i = 0; i < n; i++) {
+      const big = Math.random() < .085;
+      stars.push({
+        x: Math.random() * W, y: Math.random() * H,
+        r: big ? rand(1.1, 2.5) : rand(.35, 1.25),
+        a: big ? rand(.6, 1) : rand(.28, .82),
+        sp: rand(.4, 2.0), ph: Math.random() * TAU,
+        depth: rand(.1, 1),
+        rgb: pick(STAR_COLORS),
+        big
+      });
+    }
+  }
+
+  function resize() {
+    W = window.innerWidth; H = window.innerHeight;
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    for (const [cv, ctx] of [[sky, sctx], [fx, fctx]]) {
+      cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    buildStars();
+    buildColumns();
+    seedVerses();
+  }
+
+  /* ================== ③ 星空层：闪烁星点 + 十字星芒 ================== */
+  function drawSky(t) {
+    sctx.clearRect(0, 0, W, H);
+    sctx.globalCompositeOperation = 'lighter';
+    for (const s of stars) {
+      const tw = .55 + .45 * Math.sin(t * s.sp + s.ph);
+      const a = s.a * tw;
+      const x = s.x + mx * s.depth * 16;
+      const y = s.y + my * s.depth * 16;
+      if (s.big) {
+        const R = s.r * 6.5;
+        const g = sctx.createRadialGradient(x, y, 0, x, y, R);
+        g.addColorStop(0, 'rgba(' + s.rgb + ',' + (a * .85) + ')');
+        g.addColorStop(.25, 'rgba(' + s.rgb + ',' + (a * .26) + ')');
+        g.addColorStop(1, 'rgba(' + s.rgb + ',0)');
+        sctx.fillStyle = g;
+        sctx.beginPath(); sctx.arc(x, y, R, 0, TAU); sctx.fill();
+
+        const L = s.r * 7 * (.68 + .32 * tw);
+        sctx.strokeStyle = 'rgba(' + s.rgb + ',' + (a * .72) + ')';
+        sctx.lineWidth = .7;
+        sctx.beginPath();
+        sctx.moveTo(x - L, y); sctx.lineTo(x + L, y);
+        sctx.moveTo(x, y - L); sctx.lineTo(x, y + L);
+        sctx.stroke();
+
+        sctx.fillStyle = 'rgba(255,255,255,' + Math.min(1, a * 1.1) + ')';
+        sctx.beginPath(); sctx.arc(x, y, s.r * .7, 0, TAU); sctx.fill();
+      } else {
+        sctx.fillStyle = 'rgba(' + s.rgb + ',' + a + ')';
+        sctx.beginPath(); sctx.arc(x, y, s.r, 0, TAU); sctx.fill();
+      }
+    }
+    sctx.globalCompositeOperation = 'source-over';
+  }
+
+  /* ================== ④ 特效层：流星 + 点击绽放的星光 ================== */
+  function spawnMeteor() {
+    const dirX = Math.random() < .5 ? 1 : -1;
+    const speed = rand(380, 660);
+    meteors.push({
+      x: dirX > 0 ? rand(-W * .5, -80) : rand(W + 80, W * 1.5),
+      y: rand(-30, H * .55),
+      vx: dirX * speed * rand(.8, 1.1),
+      vy: speed * rand(.42, .62),
+      len: rand(90, 230),
+      life: 0, ttl: rand(1.1, 1.8)
+    });
+  }
+
+  function burst(x, y, count) {
+    const n = count || 42;
+    for (let i = 0; i < n; i++) {
+      const ang = Math.random() * TAU;
+      const sp = rand(40, 200);
+      particles.push({
+        x, y,
+        vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 18,
+        life: 0, ttl: rand(.8, 1.7),
+        r: rand(.6, 2.1), rgb: pick(STAR_COLORS)
+      });
+    }
+    rings.push({ x, y, life: 0, ttl: .75 });
+  }
+
+  function drawFx(dt) {
+    fctx.clearRect(0, 0, W, H);
+    fctx.globalCompositeOperation = 'lighter';
+
+    // 流星
+    for (let i = meteors.length - 1; i >= 0; i--) {
+      const m = meteors[i];
+      m.life += dt; m.x += m.vx * dt; m.y += m.vy * dt;
+      const k = 1 - m.life / m.ttl;
+      if (k <= 0) { meteors.splice(i, 1); continue; }
+      const L = Math.hypot(m.vx, m.vy);
+      const tx = m.x - m.vx / L * m.len, ty = m.y - m.vy / L * m.len;
+      const g = fctx.createLinearGradient(tx, ty, m.x, m.y);
+      g.addColorStop(0, 'rgba(170,205,255,0)');
+      g.addColorStop(1, 'rgba(238,246,255,' + (.85 * k) + ')');
+      fctx.strokeStyle = g; fctx.lineWidth = 1.6; fctx.lineCap = 'round';
+      fctx.beginPath(); fctx.moveTo(tx, ty); fctx.lineTo(m.x, m.y); fctx.stroke();
+      const hg = fctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 8);
+      hg.addColorStop(0, 'rgba(255,255,255,' + k + ')');
+      hg.addColorStop(1, 'rgba(255,255,255,0)');
+      fctx.fillStyle = hg;
+      fctx.beginPath(); fctx.arc(m.x, m.y, 8, 0, TAU); fctx.fill();
+    }
+
+    // 扩散光环
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const r = rings[i]; r.life += dt;
+      const k = 1 - r.life / r.ttl;
+      if (k <= 0) { rings.splice(i, 1); continue; }
+      const e = 1 - k * k;
+      fctx.strokeStyle = 'rgba(190,215,255,' + (k * .42) + ')';
+      fctx.lineWidth = 1.1;
+      fctx.beginPath(); fctx.arc(r.x, r.y, 8 + 95 * e, 0, TAU); fctx.stroke();
+    }
+
+    // 爆开的星屑
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life += dt;
+      const k = 1 - p.life / p.ttl;
+      if (k <= 0) { particles.splice(i, 1); continue; }
+      const damp = Math.max(0, 1 - 1.25 * dt);
+      p.vx *= damp; p.vy = p.vy * damp + 16 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      const a = k * k;
+      fctx.fillStyle = 'rgba(' + p.rgb + ',' + a + ')';
+      fctx.beginPath(); fctx.arc(p.x, p.y, p.r, 0, TAU); fctx.fill();
+      const g = fctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 5);
+      g.addColorStop(0, 'rgba(' + p.rgb + ',' + (a * .5) + ')');
+      g.addColorStop(1, 'rgba(' + p.rgb + ',0)');
+      fctx.fillStyle = g;
+      fctx.beginPath(); fctx.arc(p.x, p.y, p.r * 5, 0, TAU); fctx.fill();
+    }
+    fctx.globalCompositeOperation = 'source-over';
+  }
+
+  /* ================== ⑤ 竖排诗句雨（分列轨道，永不重叠） ==================
+     把屏幕切成若干竖列：每列里的诗句共用同一个下落速度、彼此间隔固定，
+     所以永远不会追尾重叠；相邻列之间也留足水平空隙。整屏所有列（含正中间）
+     都会有诗句下落，中央区域只是略微压暗以保住标题可读性。              */
+  function buildColumns() {
+    const colW = W < 600 ? 34 : 52;
+    const n = Math.max(5, Math.floor(W / colW));
+    const step = W / n;
+    columns = [];
+    for (let i = 0; i < n; i++) {
+      columns.push({
+        x: (i + .5) * step + rand(-step * .12, step * .12),
+        vy: rand(9, 24) * (reduce ? .5 : 1),
+        topY: 0   // 该列最上方那句的顶部 y，随时间同步下移
+      });
+    }
+  }
+
+  // y 为顶部坐标；fromBottom=true 时 y 表示尾部坐标
+  function addVerse(c, y, fromBottom) {
+    const el = document.createElement('div');
+    el.className = 'verse';
+    el.textContent = pick(POEMS);
+    const bright = Math.random() < .12;   // 少量亮句，制造层次
+    el.style.fontSize = (bright ? rand(16, 21) : rand(12, 19)).toFixed(1) + 'px';
+    el.style.color = pick(VERSE_COLORS);
+    el.style.opacity = '0';
+    verseLayer.appendChild(el);
+    const h = el.offsetHeight || 150;
+    const dim = Math.abs(c.x - W / 2) < W * .24 ? .55 : 1;
+    verses.push({
+      el, x: c.x, h,
+      y: fromBottom ? y - h : y,
+      vy: c.vy,
+      alpha: (bright ? rand(.4, .68) : rand(.13, .44)) * dim
+    });
+    return h;
+  }
+
+  function clearVerses() {
+    verses.forEach(v => v.el.remove());
+    verses = [];
+  }
+
+  // 开场就按固定间距把每一列铺满，中间列也一样铺
+  function seedVerses() {
+    clearVerses();
+    for (const c of columns) {
+      c.topY = rand(-150, CONFIG.verseGap);
+      let y = c.topY, guard = 0;
+      while (y < H + 60 && guard++ < 20) {
+        y += addVerse(c, y, false) + CONFIG.verseGap;
+      }
+    }
+  }
+
+  // 列顶部空出来了，就在它上方补一句（补完间距仍然一致）
+  function feedVerse() {
+    const gap = CONFIG.verseGap;
+    const free = columns.filter(c => c.topY > gap);
+    if (!free.length) return false;
+    const c = pick(free);
+    const h = addVerse(c, c.topY - gap, true);
+    c.topY = c.topY - gap - h;
+    return true;
+  }
+
+  function updateVerses(dt) {
+    for (const c of columns) c.topY += c.vy * dt;
+    for (let i = verses.length - 1; i >= 0; i--) {
+      const v = verses[i];
+      v.y += v.vy * dt;
+      if (v.y > H + 40) { v.el.remove(); verses.splice(i, 1); continue; }
+      const fadeIn = clamp((v.y + 50) / 140);      // 从顶部渐显
+      const fadeOut = clamp((H - v.y) / 200);      // 接近底部渐隐
+      v.el.style.opacity = (v.alpha * fadeIn * fadeOut).toFixed(3);
+      v.el.style.transform = 'translate3d(' + v.x.toFixed(1) + 'px,' + v.y.toFixed(1) + 'px,0)';
+    }
+  }
+
+  /* ================== ⑥ 中央文字 ================== */
+  function replay() {
+    titleEl.innerHTML = '';
+    [...CONFIG.title].forEach((ch, i) => {
+      const sp = document.createElement('span');
+      sp.className = 'ch';
+      sp.textContent = ch === ' ' ? '\u00A0' : ch;
+      sp.style.animationDelay = (.35 + i * .085) + 's';
+      titleEl.appendChild(sp);
+    });
+    title2El.textContent = CONFIG.title2;
+    subEl.textContent = CONFIG.sub;
+    signEl.textContent = CONFIG.sign;
+    [eyebrowEl, title2El, subEl, signEl, hintEl].forEach(el => {
+      el.classList.remove('fade'); void el.offsetWidth; el.classList.add('fade');
+    });
+    hintEl.classList.remove('gone');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => hintEl.classList.add('gone'), 8500);
+  }
+
+  /* ================== ⑦ 主循环 ==================
+     step(dt) 是唯一的动画推进入口：正常播放由 rAF 调用，导出 GIF 时
+     由录制器用固定步长手动调用，两者共享同一套逻辑，保证画面一致。   */
+  let recording = false;   // 录制期间暂停 rAF 推进，改由固定步长驱动
+
+  function step(dt) {
+    time += dt;
+    mx += (tmx - mx) * Math.min(1, dt * 3);
+    my += (tmy - my) * Math.min(1, dt * 3);
+
+    drawSky(time);
+    drawFx(dt);
+    updateVerses(dt);
+
+    if (CONFIG.meteors) {
+      meteorTimer -= dt;
+      if (meteorTimer <= 0) { spawnMeteor(); meteorTimer = rand(2.2, 6.5); }
+    }
+    if (CONFIG.verses) {
+      verseTimer -= dt;
+      if (verseTimer <= 0) { feedVerse(); verseTimer = rand(.09, .2); }
+    }
+    if (CONFIG.autoBurst) {
+      autoTimer -= dt;
+      if (autoTimer <= 0) {
+        burst(rand(W * .15, W * .85), rand(H * .15, H * .8), 20);
+        autoTimer = rand(5, 9);
+      }
+    }
+  }
+
+  function loop(ts) {
+    const dt = Math.min(.05, (ts - prev) / 1000 || 0);
+    prev = ts;
+    if (!recording) step(dt);
+    requestAnimationFrame(loop);
+  }
+
+  /* ================== ⑧ 交互 ================== */
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(resize, 180);   // 防抖，避免拖动窗口时诗句反复重铺
+  });
+  window.addEventListener('pointermove', e => {
+    tmx = (e.clientX / W - .5) * 2;
+    tmy = (e.clientY / H - .5) * 2;
+  }, { passive: true });
+  window.addEventListener('pointerdown', e => {
+    if (e.target.closest && e.target.closest('#panel, #toggle')) return;
+    burst(e.clientX, e.clientY, 46);
+  });
+  window.addEventListener('keydown', e => {
+    if (e.key === 'h' || e.key === 'H') panel.classList.toggle('hidden');
+    if (e.key === 'r' || e.key === 'R') replay();
+  });
+  document.getElementById('toggle').addEventListener('click', () => panel.classList.toggle('hidden'));
+
+  const inTitle = document.getElementById('inTitle');
+  const Title2 = document.getElementById('Title2');
+  const inSub = document.getElementById('inSub');
+  const inSign = document.getElementById('inSign');
+  const inDensity = document.getElementById('inDensity');
+  const inGap = document.getElementById('inGap');
+  const inVerse = document.getElementById('inVerse');
+  const inMeteor = document.getElementById('inMeteor');
+  const inAuto = document.getElementById('inAuto');
+
+  function syncForm() {
+    inTitle.value = CONFIG.title;
+    Title2.value = CONFIG.title2;
+    inSub.value = CONFIG.sub;
+    inSign.value = CONFIG.sign;
+    inDensity.value = CONFIG.density;
+    inGap.value = CONFIG.verseGap;
+    inVerse.checked = CONFIG.verses;
+    inMeteor.checked = CONFIG.meteors;
+    inAuto.checked = CONFIG.autoBurst;
+  }
+
+  document.getElementById('btnApply').addEventListener('click', () => {
+    CONFIG.title = inTitle.value.trim() || CONFIG.title;
+    CONFIG.title2 = Title2.value.trim();
+    CONFIG.sub = inSub.value.trim();
+    CONFIG.sign = inSign.value.trim();
+    CONFIG.density = +inDensity.value;
+    CONFIG.verseGap = +inGap.value;
+    CONFIG.verses = inVerse.checked;
+    CONFIG.meteors = inMeteor.checked;
+    CONFIG.autoBurst = inAuto.checked;
+    if (CONFIG.verses) seedVerses(); else clearVerses();
+    buildStars(); replay();
+    panel.classList.add('hidden');
+  });
+  document.getElementById('btnReplay').addEventListener('click', replay);
+
+  /* ================== ⑨ 导出动图 GIF（纯前端、零依赖） ==================
+     逐帧录制真实画面 → 256 色量化 → LZW 压缩 → 拼成 GIF89a → 自动下载。
+     不引用任何外部库，离线双击这个 html 也能导出。                       */
+  const btnGif = document.getElementById('btnGif');
+  const btnVideo = document.getElementById('btnVideo');
+  const gifStatus = document.getElementById('gifStatus');
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let exporting = false;
+
+  const rec = document.createElement('canvas');
+  const rctx = rec.getContext('2d', { willReadFrequently: true });
+
+  // ---- 1. 把当前页面合成到一张离屏画布（DOM 诗句/文字用 Canvas 重绘） ----
+  function radialFill(ctx, w, h, cx, cy, r, c0, c1) {
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, c0); g.addColorStop(1, c1);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  }
+
+  function paintVerses(s) {
+    rctx.textAlign = 'center'; rctx.textBaseline = 'middle';
+    for (const v of verses) {
+      const op = parseFloat(v.el.style.opacity);
+      if (!(op > .01)) continue;
+      const fs = parseFloat(v.el.style.fontSize);
+      const chars = v.el.textContent;
+      rctx.globalAlpha = op;
+      rctx.font = (fs * s).toFixed(1) + 'px KaiTi, STKaiti, serif';
+      rctx.fillStyle = v.el.style.color || '#e3ecff';
+      const x = (v.x + fs / 2) * s;
+      const step = fs * 1.3 * s;
+      let y = (v.y + fs * .85) * s;
+      for (let i = 0; i < chars.length; i++, y += step) rctx.fillText(chars[i], x, y);
+    }
+    rctx.globalAlpha = 1;
+  }
+
+  // 依据 DOM 的真实位置与动画透明度画文字，导出的 GIF 能重现逐字入场
+  function paintTextEl(el, s, glow) {
+    const cs = getComputedStyle(el);
+    const op = parseFloat(cs.opacity);
+    const txt = el.textContent.trim();
+    if (!txt || !(op > .01) || cs.display === 'none') return;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    rctx.save();
+    rctx.globalAlpha = op;
+    // 位置按 s 缩放了，字号也必须一起缩放，否则文字会挤成一团
+    const fs = parseFloat(cs.fontSize) * s;
+    rctx.font = (cs.fontStyle === 'italic' ? 'italic ' : '') +
+                (cs.fontWeight || '400') + ' ' + fs.toFixed(1) + 'px ' + cs.fontFamily;
+    rctx.fillStyle = cs.color;
+    rctx.textAlign = 'center'; rctx.textBaseline = 'middle';
+    if (glow) { rctx.shadowColor = glow[0]; rctx.shadowBlur = glow[1] * s; }
+    rctx.fillText(txt, (r.left + r.width / 2) * s, (r.top + r.height / 2) * s);
+    rctx.restore();
+  }
+
+  function paintStage(s) {
+    paintTextEl(eyebrowEl, s, null);
+    for (const ch of titleEl.querySelectorAll('.ch')) {
+      paintTextEl(ch, s, ['rgba(190,215,255,.75)', 18]);
+    }
+    paintTextEl(title2El, s, ['rgba(255,200,160,.6)', 16]);
+    paintTextEl(subEl, s, null);
+    paintTextEl(signEl, s, null);   // 操作提示 hint 不导出
+  }
+
+  function paintComposite() {
+    const w = rec.width, h = rec.height, s = w / W;
+    rctx.setTransform(1, 0, 0, 1, 0, 0);
+    rctx.globalAlpha = 1;
+    rctx.globalCompositeOperation = 'source-over';
+    rctx.fillStyle = '#000'; rctx.fillRect(0, 0, w, h);
+    rctx.drawImage(sky, 0, 0, w, h);                       // 星空层
+    radialFill(rctx, w, h, w * .26, h * .30, w * .45, 'rgba(70,92,170,.10)', 'rgba(0,0,0,0)');
+    radialFill(rctx, w, h, w * .76, h * .68, w * .40, 'rgba(120,80,170,.09)', 'rgba(0,0,0,0)');
+    const vg = rctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * .72);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(.45, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(0,0,0,.78)');
+    rctx.fillStyle = vg; rctx.fillRect(0, 0, w, h);
+    paintVerses(s);                                        // 诗句层
+    const cg = rctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * .52);
+    cg.addColorStop(0, 'rgba(0,0,0,.84)'); cg.addColorStop(.8, 'rgba(0,0,0,0)');
+    rctx.fillStyle = cg; rctx.fillRect(0, 0, w, h);        // 中央压暗
+    paintStage(s);                                         // 标题文字
+    rctx.drawImage(fx, 0, 0, w, h);                        // 最上层特效
+  }
+
+  // ---- 2. GIF89a 编码器 ----
+  class ByteWriter {
+    constructor() { this.buf = new Uint8Array(1 << 22); this.len = 0; }
+    ensure(n) {
+      if (this.len + n <= this.buf.length) return;
+      let cap = this.buf.length;
+      while (cap < this.len + n) cap *= 2;
+      const b = new Uint8Array(cap);
+      b.set(this.buf.subarray(0, this.len));
+      this.buf = b;
+    }
+    byte(v) { this.ensure(1); this.buf[this.len++] = v; }
+    short(v) { this.byte(v & 255); this.byte((v >> 8) & 255); }
+    bytes(arr) { this.ensure(arr.length); this.buf.set(arr, this.len); this.len += arr.length; }
+    ascii(s) { for (let i = 0; i < s.length; i++) this.byte(s.charCodeAt(i)); }
+    result() { return this.buf.slice(0, this.len); }
+  }
+
+  // 中位数切分，从整段动画均匀采样出全局调色板；
+  // 另预留 32 个固定暗部色阶，让星星渐亮是连续过渡而不是「跳一格」
+  function buildPalette(frames) {
+    const samples = [];
+    const fStep = Math.max(1, Math.floor(frames.length / 6));
+    for (let f = 0; f < frames.length; f += fStep) {
+      const d = frames[f];
+      for (let p = 0; p < d.length; p += 4 * 30) samples.push([d[p], d[p + 1], d[p + 2]]);
+    }
+    if (!samples.length) samples.push([0, 0, 0]);
+    let boxes = [{ c: samples }];
+    while (boxes.length < 224) {
+      let bi = -1, best = -1, bestCh = 0;
+      for (let i = 0; i < boxes.length; i++) {
+        const c = boxes[i].c;
+        if (c.length < 2) continue;
+        let a0 = 255, b0 = 0, a1 = 255, b1 = 0, a2 = 255, b2 = 0;
+        for (let j = 0; j < c.length; j++) {
+          const q = c[j];
+          if (q[0] < a0) a0 = q[0]; if (q[0] > b0) b0 = q[0];
+          if (q[1] < a1) a1 = q[1]; if (q[1] > b1) b1 = q[1];
+          if (q[2] < a2) a2 = q[2]; if (q[2] > b2) b2 = q[2];
+        }
+        const r0 = b0 - a0, r1 = b1 - a1, r2 = b2 - a2;
+        const score = Math.max(r0, r1, r2) * Math.log(c.length + 1);
+        if (score > best) {
+          best = score; bi = i;
+          bestCh = r0 >= r1 && r0 >= r2 ? 0 : (r1 >= r2 ? 1 : 2);
+        }
+      }
+      if (bi < 0) break;
+      const c = boxes[bi].c;
+      c.sort((a, b) => a[bestCh] - b[bestCh]);
+      const mid = c.length >> 1;
+      boxes.splice(bi, 1, { c: c.slice(0, mid) }, { c: c.slice(mid) });
+    }
+    const pal = [];
+    for (const b of boxes) {
+      let r = 0, g = 0, bl = 0;
+      for (const q of b.c) { r += q[0]; g += q[1]; bl += q[2]; }
+      const n = b.c.length || 1;
+      pal.push([Math.round(r / n), Math.round(g / n), Math.round(bl / n)]);
+    }
+    // 黑底星空绝大部分像素落在暗部，单独铺一条冷灰蓝渐变，
+    // 避免 256 色被亮字占满后暗部只剩寥寥几级、微光忽明忽暗
+    for (let i = 0; i < 32; i++) {
+      const k = i / 31;
+      pal.push([
+        Math.round(3 + 102 * k),
+        Math.round(4 + 116 * k),
+        Math.round(8 + 150 * k)
+      ]);
+    }
+    while (pal.length < 256) pal.push([0, 0, 0]);
+    return pal.slice(0, 256);
+  }
+
+  // 5-5-5 色立方查找表，让每像素量化变成 O(1)
+  function buildLUT(pal) {
+    const lut = new Uint8Array(32768);
+    for (let r = 0; r < 32; r++) for (let g = 0; g < 32; g++) for (let b = 0; b < 32; b++) {
+      const rv = r * 8 + 4, gv = g * 8 + 4, bv = b * 8 + 4;
+      let best = 0, bd = Infinity;
+      for (let i = 0; i < 256; i++) {
+        const p = pal[i];
+        const dr = rv - p[0], dg = gv - p[1], db = bv - p[2];
+        const d = dr * dr + dg * dg + db * db;
+        if (d < bd) { bd = d; best = i; }
+      }
+      lut[(r << 10) | (g << 5) | b] = best;
+    }
+    return lut;
+  }
+
+  function quantize(d, n, lut) {
+    const idx = new Uint8Array(n);
+    for (let i = 0, p = 0; i < n; i++, p += 4) {
+      idx[i] = lut[((d[p] >> 3) << 10) | ((d[p + 1] >> 3) << 5) | (d[p + 2] >> 3)];
+    }
+    return idx;
+  }
+
+  // 标准 GIF LZW（起始 9 位，字典满自动发 CLEAR 重置）
+  function lzwEncode(pix, minCode) {
+    const CLEAR = 1 << minCode, END = CLEAR + 1;
+    let codeSize = minCode + 1, next = END + 1;
+    let dict = new Map(), acc = 0, bits = 0, olen = 0;
+    // 预分配 + 按需扩容，比逐字节 push 到普通数组快得多
+    let out = new Uint8Array(Math.max(1024, Math.ceil(pix.length * 1.6)));
+    const emit = code => {
+      if (olen + 16 >= out.length) {
+        const bigger = new Uint8Array(out.length * 2);
+        bigger.set(out); out = bigger;
+      }
+      acc |= code << bits;
+      bits += codeSize;
+      while (bits >= 8) { out[olen++] = acc & 255; acc >>>= 8; bits -= 8; }
+    };
+    emit(CLEAR);
+    let prefix = pix[0];
+    for (let i = 1; i < pix.length; i++) {
+      const c = pix[i], key = prefix * 256 + c;
+      const found = dict.get(key);
+      if (found !== undefined) { prefix = found; continue; }
+      emit(prefix);
+      if (next < 4096) {
+        dict.set(key, next++);
+        // 解码器比编码器晚一个码才知道字典变大，这里必须延后一码再升位宽
+        if (next === (1 << codeSize) + 1 && codeSize < 12) codeSize++;
+      } else {
+        emit(CLEAR);
+        dict.clear(); next = END + 1; codeSize = minCode + 1;
+      }
+      prefix = c;
+    }
+    emit(prefix);
+    emit(END);
+    if (bits > 0) out[olen++] = acc & 255;
+    return out.subarray(0, olen);
+  }
+
+  async function encodeGIF(frames, w, h, delayCs, onProgress) {
+    const pal = buildPalette(frames), lut = buildLUT(pal);
+    const bw = new ByteWriter();
+    bw.ascii('GIF89a');
+    bw.short(w); bw.short(h);
+    bw.byte(0xF7); bw.byte(0); bw.byte(0);          // 全局 256 色表
+    for (const p of pal) { bw.byte(p[0]); bw.byte(p[1]); bw.byte(p[2]); }
+    bw.byte(0x21); bw.byte(0xFF); bw.byte(0x0B);
+    bw.ascii('NETSCAPE2.0');
+    bw.byte(0x03); bw.byte(0x01); bw.short(0); bw.byte(0x00);  // 无限循环
+    const n = w * h;
+    for (let fi = 0; fi < frames.length; fi++) {
+      bw.byte(0x21); bw.byte(0xF9); bw.byte(0x04);
+      bw.byte(0x04); bw.short(delayCs); bw.byte(0); bw.byte(0x00);
+      bw.byte(0x2C); bw.short(0); bw.short(0); bw.short(w); bw.short(h); bw.byte(0x00);
+      bw.byte(8);                                   // LZW 最小码长
+      const lzw = lzwEncode(quantize(frames[fi], n, lut), 8);
+      for (let i = 0; i < lzw.length; i += 255) {
+        const len = Math.min(255, lzw.length - i);
+        bw.byte(len); bw.bytes(lzw.slice(i, i + len));
+      }
+      bw.byte(0x00);
+      // 每几帧让出一次主线程：进度能刷新、页面不假死
+      if (onProgress && (fi % 6 === 0 || fi === frames.length - 1)) {
+        onProgress(fi + 1, frames.length);
+        await sleep(0);
+      }
+    }
+    bw.byte(0x3B);                                  // Trailer
+    return bw.result();
+  }
+
+  // ---- 3. 录制 → 编码 → 下载 ----
+  // 关键：不再「按真实时间每 100ms 截一张」，而是把动画按 1/fps 的固定步长
+  // 手动推进后逐帧渲染。动画时间与 GIF 播放时间严格一致，因此慢机器、页面
+  // 切后台、合成耗时波动都不会让画面忽快忽慢或出现重复帧。
+  // delayCs 是 GIF 的帧延时（单位 1/100 秒），播放器普遍支持 10/5cs；
+  // 4cs 以下（>20fps）部分播放器会强制按 10cs 播放，所以高帧率档只建议本地浏览器看。
+  const GIF_QUALITY = {
+    wechat: { fps: 10, delayCs: 10, width: 320, seconds: 3 },  // 帧少图小，播放端负担最低
+    light:  { fps: 10, delayCs: 10, width: 400, seconds: 5 },
+    smooth: { fps: 20, delayCs: 5,  width: 480, seconds: 5 },  // 默认
+    sharp:  { fps: 20, delayCs: 5,  width: 560, seconds: 5 },
+    hd:     { fps: 20, delayCs: 5,  width: 720, seconds: 5 },
+    ultra:  { fps: 50, delayCs: 2,  width: 320, seconds: 3 }   // GIF 实际上限 2cs = 50fps
+  };
+  const inQuality = document.getElementById('gifQuality');
+
+  async function exportGif() {
+    if (exporting) return;
+    exporting = true;
+    btnGif.disabled = btnVideo.disabled = true;
+    const q = GIF_QUALITY[inQuality.value] || GIF_QUALITY.smooth;
+    const N = Math.round(q.fps * q.seconds);
+    const dt = 1 / q.fps;
+    // 限制最长边，竖屏手机也不会导出超大画布
+    const sc = Math.min(q.width / W, (q.width * 1.3) / H);
+    const ow = Math.max(1, Math.round(W * sc)), oh = Math.max(1, Math.round(H * sc));
+    rec.width = ow; rec.height = oh;
+    let anims = [];
+    try {
+      recording = true;                 // rAF 停止推进，改由下面固定步长驱动
+      time = 0;                         // 从头开始，导出结果可复现
+      replay();
+      // 冻结 CSS 文字动画并逐帧定位，让文字入场与 canvas 动画共用同一时钟
+      anims = document.getElementById('stage').getAnimations({ subtree: true })
+        .filter(a => a.animationName === 'charIn' || a.animationName === 'fadeUp');
+      anims.forEach(a => { a.pause(); a.currentTime = 0; });
+      step(0);                          // 把两层 canvas 同步到 t=0 的初始状态
+
+      const frames = [];
+      for (let i = 0; i < N; i++) {
+        for (const a of anims) a.currentTime = i * dt * 1000;
+        paintComposite();
+        frames.push(new Uint8ClampedArray(rctx.getImageData(0, 0, ow, oh).data));
+        step(dt);                       // 推进到下一帧的动画状态
+        if (i % 8 === 0) {
+          gifStatus.textContent = '逐帧渲染 ' + (i + 1) + '/' + N + ' 帧 · ' + q.fps + 'fps';
+          await sleep(0);
+        }
+      }
+      gifStatus.textContent = '正在编码 GIF…';
+      await sleep(0);
+      const bytes = await encodeGIF(frames, ow, oh, q.delayCs, (done, total) => {
+        gifStatus.textContent = '编码中 ' + done + '/' + total + ' 帧…';
+      });
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = '星空为你闪烁.gif';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      gifStatus.textContent = '已导出 ' + (bytes.length / 1024).toFixed(0) + ' KB · ' +
+        N + ' 帧 · ' + q.fps + 'fps · ' + q.seconds + ' 秒 · 无限循环';
+    } catch (err) {
+      gifStatus.textContent = '导出失败：' + err.message;
+      console.error(err);
+    } finally {
+      recording = false;
+      anims.forEach(a => { try { a.play(); } catch (_) {} });  // 双保险：解除冻结
+      replay();                         // 恢复页面正常播放
+      prev = performance.now();
+      exporting = false;
+      btnGif.disabled = btnVideo.disabled = false;
+    }
+  }
+  btnGif.addEventListener('click', exportGif);
+
+  /* ================== ⑩ 导出视频 MP4 / WebM（浏览器原生，零依赖） ==================
+     GIF 每帧都是完整图像、只有 256 色、没有帧间预测，播放器常降帧且要软解重绘。
+     视频用 H.264/VP9 帧间压缩 + 硬件解码，同样画面能稳定 30fps 播放。          */
+  function pickVideoMime() {
+    if (typeof MediaRecorder === 'undefined') return null;
+    return [
+      'video/mp4;codecs=avc1.42E01E',
+      'video/mp4;codecs=avc1',
+      'video/mp4',
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm'
+    ].find(t => MediaRecorder.isTypeSupported(t)) || null;
+  }
+
+  async function exportVideo() {
+    if (exporting) return;
+    const mime = pickVideoMime();
+    if (!mime) { gifStatus.textContent = '当前浏览器不支持视频录制，请改用导出动图'; return; }
+    exporting = true;
+    btnGif.disabled = btnVideo.disabled = true;
+    const FPS = 30, SECONDS = 5, N = FPS * SECONDS, dt = 1 / FPS;
+    const sc = Math.min(720 / W, (720 * 1.3) / H);
+    const ow = Math.max(2, Math.round(W * sc)) & ~1;   // H.264 要求宽高为偶数
+    const oh = Math.max(2, Math.round(H * sc)) & ~1;
+    rec.width = ow; rec.height = oh;
+    let anims = [], stream = null, mr = null;
+    try {
+      recording = true; time = 0; replay();
+      anims = document.getElementById('stage').getAnimations({ subtree: true })
+        .filter(a => a.animationName === 'charIn' || a.animationName === 'fadeUp');
+      anims.forEach(a => { a.pause(); a.currentTime = 0; });
+      step(0);
+
+      stream = rec.captureStream(0);      // 0 = 不自动取帧，由我们逐帧手动提交
+      const track = stream.getVideoTracks()[0];
+      const chunks = [];
+      mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+      mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      const stopped = new Promise(res => { mr.onstop = res; });
+      mr.start();
+
+      const t0 = performance.now();
+      for (let i = 0; i < N; i++) {
+        for (const a of anims) a.currentTime = i * dt * 1000;
+        paintComposite();
+        step(dt);
+        track.requestFrame();
+        if (i % 15 === 0) gifStatus.textContent = '录制视频 ' + (i + 1) + '/' + N + ' 帧…';
+        // MediaRecorder 用真实时钟给帧打时间戳，pacing 保证成片时长是 5 秒
+        const wait = t0 + (i + 1) * 1000 / FPS - performance.now();
+        if (wait > 0) await sleep(wait);
+      }
+      mr.stop();
+      await stopped;
+      stream.getTracks().forEach(t => t.stop());
+      if (!chunks.length) throw new Error('浏览器没有产出视频数据');
+      const blob = new Blob(chunks, { type: mime });
+      const ext = mime.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = '星空为你闪烁.' + ext;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      gifStatus.textContent = '已导出视频 ' + (blob.size / 1024).toFixed(0) + ' KB · ' +
+        ow + '×' + oh + ' · ' + FPS + 'fps · ' + SECONDS + ' 秒 · ' + ext.toUpperCase();
+    } catch (err) {
+      gifStatus.textContent = '导出失败：' + err.message;
+      console.error(err);
+      try { if (mr && mr.state !== 'inactive') mr.stop(); } catch (_) {}
+      try { if (stream) stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+    } finally {
+      recording = false;
+      anims.forEach(a => { try { a.play(); } catch (_) {} });
+      replay();
+      prev = performance.now();
+      exporting = false;
+      btnGif.disabled = btnVideo.disabled = false;
+    }
+  }
+  btnVideo.addEventListener('click', exportVideo);
+  window.addEventListener('keydown', e => {
+    if (e.key === 'g' || e.key === 'G') exportGif();
+    if (e.key === 'v' || e.key === 'V') exportVideo();
+  });
+
+  /* ================== ⑪ 启动 ================== */
+  resize();   // 内部已完成「建列 → 铺满诗句」
+  syncForm();
+  replay();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
